@@ -3,9 +3,8 @@ import { recapApiOrigin } from "./api-config.js";
 const recapPage = "/recap/index.html";
 const roomIdPattern = /^[A-Za-z0-9_-]{8,24}$/;
 const roomPathPattern = /^\/r\/([A-Za-z0-9_-]{8,24})(?:\/(party|town))?\/?$/;
-const apiOrigin = location.hostname === "localhost" && location.port === "3011"
-  ? "http://localhost:3012"
-  : recapApiOrigin;
+const localRoomService = location.hostname === "localhost" && location.port === "3011";
+const apiOrigin = localRoomService ? "http://localhost:3012" : recapApiOrigin;
 
 export function roomIdFromInvite(input) {
   const value = input.trim();
@@ -58,5 +57,6 @@ export function recapFetch(path, init) {
       headers: { "Content-Type": "application/json" },
     }));
   }
-  return fetch(apiOrigin + path, { ...init, credentials: "omit", redirect: "error" });
+  const apiPath = localRoomService ? path : "/externals/recap/" + path.slice("/api/".length);
+  return fetch(apiOrigin + apiPath, { ...init, credentials: "omit", redirect: "error" });
 }
