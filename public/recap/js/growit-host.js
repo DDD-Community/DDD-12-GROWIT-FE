@@ -4,7 +4,11 @@ const recapPage = "/recap/index.html";
 const roomIdPattern = /^[A-Za-z0-9_-]{8,24}$/;
 const roomPathPattern = /^\/r\/([A-Za-z0-9_-]{8,24})(?:\/(party|town))?\/?$/;
 const localRoomService = location.hostname === "localhost" && location.port === "3011";
-const apiOrigin = localRoomService ? "http://localhost:3012" : recapApiOrigin;
+const productionSite = location.origin === "https://grow-it.me" || location.origin === "https://www.grow-it.me";
+// The app WebView can retain the empty configuration from an older release.
+const apiOrigin = localRoomService
+  ? "http://localhost:3012"
+  : recapApiOrigin || (productionSite ? "https://api.grow-it.me" : "");
 
 export function roomIdFromInvite(input) {
   const value = input.trim();
