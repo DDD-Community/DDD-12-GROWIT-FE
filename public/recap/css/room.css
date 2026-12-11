@@ -1039,6 +1039,7 @@ main.slide-in-l { animation: slide-in-l .28s cubic-bezier(.2, .8, .2, 1); }
 @keyframes slide-in-l { from { opacity: .3; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { main.slide-in-r, main.slide-in-l { animation: none; } }
 main.rooms-tab .home-rooms { margin-top: 18px; min-height: 0; }
+.rooms-section-title { margin: 0 4px 10px; font-size: 16px; font-weight: 700; }
 main.home { touch-action: pan-y; }
 
 /* 홈 처음: AI로 한 번에 뽑기부터 */

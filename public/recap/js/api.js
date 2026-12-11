@@ -1,14 +1,48 @@
-import { recapFetch } from "./growit-host.js";
+import { recapFetch, roomIdFromInvite } from "./growit-host.js";
 // 서버 호출과 이 기기에 남기는 방 열쇠.
 // 방마다 { memberId, key, name, roomName } 를 localStorage 에 둬요. 키를 잃으면 같은 기기에서만 다시 들어올 수 있어요.
 const STORE = "growit-room-v1";
+const INVITE_PREFIX = "growit-room-invite-v1:";
 
 function readAll() { try { return JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch { return {}; } }
-function writeAll(v) { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch { /* 저장 못 해도 이번 방문은 계속돼요 */ } }
 export const myRooms = () => readAll();
 export const seat = (roomId) => readAll()[roomId] || null;
 // v.at을 주면 그 시각을 그대로 써요(별명만 바꿀 때 방 목록 순서가 안 바뀌게)
-export function saveSeat(roomId, v) { const all = readAll(); all[roomId] = { ...(all[roomId] || {}), ...v, at: v.at || Date.now() }; writeAll(all); }
+export function saveSeat(roomId, v) {
+  const all = readAll();
+  all[roomId] = { ...(all[roomId] || {}), ...v, at: v.at || Date.now() };
+  try {
+    localStorage.setItem(STORE, JSON.stringify(all));
+    if (all[roomId].memberId && all[roomId].key) localStorage.removeItem(INVITE_PREFIX + roomId);
+  } catch { /* 저장할 수 없는 상태에서는 기존 초대를 유지해요 */ }
+}
+
+export function invitedRooms() {
+  const rooms = myRooms();
+  try {
+    return Object.keys(localStorage).flatMap((key) => {
+      if (!key.startsWith(INVITE_PREFIX)) return [];
+      const id = key.slice(INVITE_PREFIX.length);
+      if (roomIdFromInvite(id) !== id || (rooms[id]?.memberId && rooms[id].key)) return [];
+      try {
+        const invite = JSON.parse(localStorage.getItem(key));
+        return typeof invite?.name === "string" && Number.isFinite(invite.openedAt)
+          ? [{ id, name: invite.name, openedAt: invite.openedAt }] : [];
+      } catch { return []; }
+    }).sort((a, b) => b.openedAt - a.openedAt);
+  } catch { return []; }
+}
+
+export async function openRoomInvite(id) {
+  const { preview } = await api({ id });
+  const saved = seat(id);
+  if (preview?.id === id && typeof preview.name === "string" && !(saved?.memberId && saved.key)) {
+    try {
+      localStorage.setItem(INVITE_PREFIX + id, JSON.stringify({ name: preview.name, openedAt: Date.now() }));
+    } catch { /* 저장할 수 없어도 초대는 열 수 있어요 */ }
+  }
+  return preview;
+}
 
 export async function api(params, { body, roomId } = {}) {
   const s = roomId ? seat(roomId) : null;
