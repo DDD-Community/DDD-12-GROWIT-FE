@@ -443,11 +443,18 @@ function lookSheet(onPick) {
   draw();
 }
 /* ---------- 회고 방 탭: 내가 들어간 방 목록 + 오른쪽 아래 추가 버튼 ---------- */
+function joinedRoomEntries() {
+  return Object.entries(myRooms()).filter(([, record]) => record?.memberId && record.key);
+}
+
 function roomsView() {
   stopPoll(); view = null; roomStage = null; xmasRoom = null; tadaRoom = null;
   document.title = "회고 방 · 그로잇";
-  const rooms = Object.entries(myRooms()).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
-  const navEl = nav(null, false, "회고 방");
+  const rooms = joinedRoomEntries().sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  const returnToGrowit = window.ReactNativeWebView
+    ? h("a", { class: "btn ghost", href: "/home/?recap=skip", "aria-label": "건너뛰기, 그로잇 홈으로" }, "건너뛰기")
+    : null;
+  const navEl = nav(returnToGrowit, false, "회고 방");
   let todo = 0;
   const list = rooms.length
     ? h("ul", { class: "room-list" }, rooms.map(([id, s]) => roomRow(id, s, (st) => { todo += st.todo; tabBadge("rooms", todo); })))
@@ -2216,6 +2223,11 @@ function route() {
   if (qs.get("tab") === "my" || qs.get("tab") === "credits") return myView(); // 예전 리캡 모음 주소도 My 로
   if (qs.get("tab") === "rooms") return roomsView();
   const intro = qs.get("intro") === "1";
+  // Growit 앱은 첫 진입에 intro를 붙여요. 이 WebView에 참여 기록이 있으면 방 목록부터 열어요.
+  if (intro && qs.get("again") !== "1" && joinedRoomEntries().length) {
+    recapHistory.replaceState(history.state, "", "/?tab=rooms");
+    return roomsView();
+  }
   // 처음 온 사람은 시작 화면, 한 번 시작했거나 들어간 방이 있으면 홈
   if (intro || (!lsGet(STARTED) && !Object.keys(myRooms()).length)) start(); else home();
 }
