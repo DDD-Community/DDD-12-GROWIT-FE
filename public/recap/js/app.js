@@ -703,7 +703,7 @@ function home() {
   const closePop = () => { if (!pop) return; const p = pop; pop = null; p.classList.remove("open"); setTimeout(() => p.remove(), 220); document.removeEventListener("keydown", popKey); };
   const popKey = (e) => { if (e.key === "Escape") closePop(); };
   function eggPopup() {
-    if (pop || !egg) return;
+    if (pop || !egg || !hero.el.isConnected) return;
     pop = h("div", { class: "egg-pop", onclick: (e) => { if (e.target === e.currentTarget) closePop(); } },
       h("div", { class: "egg-pop-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "egg-pop-t" },
         h("span", { class: "egg-pop-egg", "aria-hidden": "true" }, h("i", { class: "egg-spot a" }), h("i", { class: "egg-spot b" }), h("i", { class: "egg-spot c" })),
