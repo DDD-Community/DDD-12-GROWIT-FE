@@ -1,7 +1,7 @@
 import { recapApiOrigin } from "../js/api-config.js";
 
 const apiOrigin = recapApiOrigin || (location.origin === "https://grow-it.me" ? "https://api.grow-it.me" : "");
-const embedded = Boolean(window.ReactNativeWebView);
+const embedded = Boolean(window.ReactNativeWebView) || navigator.userAgent.includes("GrowitRecap");
 document.getElementById("browser-help").hidden = !embedded;
 if (location.origin === "https://www.grow-it.me") {
   location.replace("https://grow-it.me" + location.pathname + location.search + location.hash);

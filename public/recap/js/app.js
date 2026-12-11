@@ -109,7 +109,6 @@ function start() {
     onStart: () => (hasConsent() && new URLSearchParams(location.search).get("again") !== "1" ? (lsSet(STARTED, "1"), go("/")) : termsSheet({ onAgree: () => { track("terms_agree"); onboarding(); } })),
     onHow: () => howSheet(),
   });
-  landing.dataset.growitEntry = "";
   $app.replaceChildren(landing);
   setCta();
 }
@@ -451,10 +450,7 @@ function roomsView() {
   stopPoll(); view = null; roomStage = null; xmasRoom = null; tadaRoom = null;
   document.title = "회고 방 · 그로잇";
   const rooms = joinedRoomEntries().sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
-  const returnToGrowit = window.ReactNativeWebView
-    ? h("a", { class: "btn ghost", href: "/home/?recap=skip", "aria-label": "건너뛰기, 그로잇 홈으로" }, "건너뛰기")
-    : null;
-  const navEl = nav(returnToGrowit, false, "회고 방");
+  const navEl = nav(null, false, "회고 방");
   let todo = 0;
   const list = rooms.length
     ? h("ul", { class: "room-list" }, rooms.map(([id, s]) => roomRow(id, s, (st) => { todo += st.todo; tabBadge("rooms", todo); })))
