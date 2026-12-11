@@ -1,0 +1,154 @@
+/* growit-ds 토큰 — 피그마 growit-ds (Semantic/Color, Primitives/Numbers)와 Core Components 가이드에서 옮겼어요.
+   변수 이름은 피그마 변수 이름을 그대로 따라요 (예: bg/fill/brand/primary → --bg-fill-brand-primary).
+   피그마 값이 바뀌면 여기 hex 만 고치면 돼요. */
+:root {
+  /* bg */
+  --bg-default: #fafafa;              /* zinc/50 */
+  --bg-surface-primary: #ffffff;      /* white */
+  --bg-surface-secondary: #f4f4f5;    /* zinc/100 */
+  --bg-surface-tertiary: #eaeaeb;     /* Surface tertiary */
+  --bg-fill-brand-primary: #bbf451;   /* lime/300 */
+  --bg-fill-brand-secondary: #ecfcca; /* lime/100 */
+  --bg-fill-inverse: #e4e4e7;         /* zinc/200 (secondary 버튼·입력 칸) */
+  --bg-fill-info: #2b7fff;
+  --bg-fill-caution: #fe9a00;
+  --bg-fill-critical: #fb2c36;
+  --bg-fill-success: #00c950;
+  --default: #ebebec;                 /* default/default (Chip·Tabs 트랙·Progress 트랙) */
+  /* text */
+  --text-primary: #09090b;            /* zinc/950 */
+  --text-secondary: #71717b;          /* zinc/500 */
+  --text-tertiary: #9f9fa9;           /* zinc/400 */
+  --text-critical: #e7000b;           /* red/600 */
+  --text-info: #155dfc;               /* blue/600 */
+  --text-success: #00a63e;            /* green/600 */
+  --text-warning: #f54900;            /* orange/600 */
+  --text-on-brand: #09090b;           /* icon/inverse — 라임 위 글자 */
+  --text-brand: #497d00;              /* lime/700 — 밝은 바탕 위 강조 글자 */
+  /* border */
+  --border-primary: #e4e4e7;          /* zinc/200 */
+  --border-secondary: #d4d4d8;        /* zinc/300 */
+  --border-brand: #bbf451;            /* lime/300 */
+  --focus-ring: #5ea500;              /* lime/600 — 밝은 바탕에서 보이는 포커스 */
+  /* icon */
+  --icon-secondary: #71717b;
+  /* 그 밖 */
+  --critical-soft: #fef2f2;           /* red/50 */
+  --info-soft: #eff6ff;               /* blue/50 */
+  --progress: #7ccf00;                /* lime/500 — bg/fill/brand 계열, 트랙 위에서 보이게 한 단계 진하게 */
+  --field-shadow: rgba(0,0,0,.04);    /* field/shadow */
+  --field-shadow-2: rgba(0,0,0,.06);  /* field/shadow-2 */
+  --overlay: rgba(9,9,11,.4);
+  --toast-bg: rgba(9,9,11,.92); --toast-fg: #ffffff;
+  --nav-bg: rgba(250,250,250,.88);
+
+  /* Primitives/Numbers · Dimensions */
+  --space-050: 4px; --space-100: 8px; --space-150: 12px; --space-200: 16px; --space-300: 24px; --space-400: 32px; --space-500: 40px;
+  --radius-xl: 12px;                  /* dimensions/radius/rounded-xl — Chip, 입력 칸 */
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;                 /* dimensions/radius/rounded-3xl — Button, Surface */
+  --radius-tabs: 28px;                /* Tabs 트랙 */
+  --radius-full: 9999px;              /* Numbers/full */
+  --shadow-surface: 0 2px 4px var(--field-shadow), 0 1px 2px var(--field-shadow-2), 0 0 1px var(--field-shadow-2);
+  --shadow-tab: 0 2px 8px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-default: #09090b; --bg-surface-primary: #171717; --bg-surface-secondary: #262626; --bg-surface-tertiary: #404040;
+    --bg-fill-brand-primary: #bbf451; --bg-fill-brand-secondary: #35530e; --bg-fill-inverse: #404040; --default: #27272a;
+    --text-primary: #ffffff; --text-secondary: #9f9fa9; --text-tertiary: #737373; --text-critical: #ff6467; --text-info: #51a2ff;
+    --text-success: #05df72; --text-warning: #ff8904; --text-brand: #bbf451;
+    --border-primary: #27272a; --border-secondary: #525252; --focus-ring: #bbf451; --icon-secondary: #9f9fa9;
+    --critical-soft: rgba(251,44,54,.15); --info-soft: rgba(43,127,255,.15); --progress: #bbf451;
+    --field-shadow: rgba(0,0,0,.3); --field-shadow-2: rgba(0,0,0,.4); --overlay: rgba(0,0,0,.6);
+    --toast-bg: rgba(255,255,255,.95); --toast-fg: #09090b; --nav-bg: rgba(9,9,11,.88);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg-default: #09090b; --bg-surface-primary: #171717; --bg-surface-secondary: #262626; --bg-surface-tertiary: #404040;
+  --bg-fill-brand-primary: #bbf451; --bg-fill-brand-secondary: #35530e; --bg-fill-inverse: #404040; --default: #27272a;
+  --text-primary: #ffffff; --text-secondary: #9f9fa9; --text-tertiary: #737373; --text-critical: #ff6467; --text-info: #51a2ff;
+  --text-success: #05df72; --text-warning: #ff8904; --text-brand: #bbf451;
+  --border-primary: #27272a; --border-secondary: #525252; --focus-ring: #bbf451; --icon-secondary: #9f9fa9;
+  --critical-soft: rgba(251,44,54,.15); --info-soft: rgba(43,127,255,.15); --progress: #bbf451;
+  --field-shadow: rgba(0,0,0,.3); --field-shadow-2: rgba(0,0,0,.4); --overlay: rgba(0,0,0,.6);
+  --toast-bg: rgba(255,255,255,.95); --toast-fg: #09090b; --nav-bg: rgba(9,9,11,.88);
+  color-scheme: dark;
+}
+
+/* ---------- Core Components (growit-ds · Overview) ---------- */
+
+/* Button — variant: primary | secondary | tertiary | outline | ghost | danger | dangerSoft · size: sm | md | lg */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 8px 16px; border: 0; border-radius: var(--radius-3xl);
+  font: inherit; font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; text-decoration: none; cursor: pointer;
+  background: transparent; color: var(--text-primary); transition: background-color .15s, opacity .15s, transform .1s; }
+.btn:active { transform: scale(.97); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+.btn.primary { background: var(--bg-fill-brand-primary); color: var(--text-on-brand); }
+.btn.primary:active { background: #9ae600; }
+.btn.secondary { background: var(--bg-fill-inverse); color: var(--text-primary); }
+.btn.tertiary { color: var(--text-secondary); }
+.btn.outline { box-shadow: inset 0 0 0 1px var(--border-primary); }
+.btn.ghost { color: var(--text-secondary); }
+.btn.ghost:active, .btn.tertiary:active { background: var(--bg-surface-secondary); }
+.btn.danger { background: var(--bg-fill-critical); color: #fff; }
+.btn.danger-soft { background: var(--critical-soft); color: var(--text-critical); }
+.btn.sm { height: 32px; padding: 6px 12px; font-size: 13px; }
+.btn.lg { height: 48px; padding: 12px 20px; font-size: 16px; font-weight: 600; }
+.btn.block { width: 100%; }
+.btn svg { flex: none; }
+
+/* Surface — variant: default | secondary | tertiary | transparent */
+.surface { background: var(--bg-surface-primary); border-radius: var(--radius-3xl); box-shadow: var(--shadow-surface); }
+.surface.secondary { background: var(--bg-surface-secondary); box-shadow: none; }
+.surface.tertiary { background: var(--bg-surface-tertiary); box-shadow: none; }
+
+/* Chip — variant: primary | secondary | soft · size sm */
+.chip { display: inline-flex; align-items: center; gap: 2px; padding: 4px 8px; border-radius: var(--radius-xl); background: var(--default); color: var(--text-secondary);
+  font-size: 12px; font-weight: 500; line-height: 1.34; white-space: nowrap; }
+.chip.primary { background: var(--bg-fill-brand-primary); color: var(--text-on-brand); }
+.chip.soft { background: var(--bg-fill-brand-secondary); color: var(--text-brand); }
+.chip.info { background: var(--info-soft); color: var(--text-info); }
+.chip.critical { background: var(--critical-soft); color: var(--text-critical); }
+button.chip { border: 0; font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; }
+button.chip[aria-pressed="true"] { background: var(--bg-fill-brand-primary); color: var(--text-on-brand); }
+
+/* Badge — 개수·새 항목 */
+.badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-full); background: var(--bg-fill-brand-primary); color: var(--text-on-brand); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Tabs — 트랙 + 선택 인디케이터 */
+.tabs { display: flex; gap: 2px; padding: 4px; border-radius: var(--radius-tabs); background: var(--default); }
+.tabs button { flex: 1; position: relative; height: 32px; padding: 6px 12px; border: 0; border-radius: var(--radius-3xl); background: none; color: var(--text-tertiary); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--bg-surface-primary); color: var(--text-primary); box-shadow: var(--shadow-tab); }
+
+/* ProgressBar — 트랙 + 진행 */
+.progress { display: flex; flex-direction: column; gap: 4px; }
+.progress-head { display: flex; justify-content: space-between; font-size: 14px; font-weight: 500; line-height: 1.43; }
+.progress-track { height: 8px; border-radius: var(--radius-xl); background: var(--default); overflow: hidden; }
+.progress-fill { height: 100%; border-radius: var(--radius-xl); background: var(--progress); transition: width .4s; }
+
+/* TextField — 라벨 + 입력 + 설명/오류 */
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field > label, .field-label { font-size: 14px; font-weight: 500; line-height: 1.43; }
+.input, .textarea { width: 100%; min-height: 36px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--radius-xl); background: var(--bg-fill-inverse);
+  color: var(--text-primary); font: inherit; font-size: 16px; line-height: 20px; outline: none;
+  box-shadow: 0 2px 2px var(--field-shadow), 0 1px 1px var(--field-shadow-2); transition: border-color .15s; }
+.input { height: 44px; }
+.textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+.input::placeholder, .textarea::placeholder { color: var(--text-tertiary); }
+.input:focus, .textarea:focus { border-color: var(--border-brand); }
+.field.error .input, .field.error .textarea { border-color: var(--text-critical); }
+.field-desc { padding: 0 4px; font-size: 12px; line-height: 1.34; color: var(--text-tertiary); }
+.field.error .field-desc, .field.error > label { color: var(--text-critical); }
+
+/* Checkbox — 박스 + 체크 + 라벨 */
+.check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 14px; line-height: 1.5; }
+.check input { appearance: none; flex: none; width: 20px; height: 20px; margin: 1px 0 0; border: 1.5px solid var(--border-secondary); border-radius: 6px; background: var(--bg-surface-primary); display: grid; place-items: center; cursor: pointer; }
+.check input:checked { background: var(--bg-fill-brand-primary); border-color: var(--bg-fill-brand-primary); }
+.check input:checked::after { content: ""; width: 10px; height: 6px; border: solid #09090b; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+
+/* CloseButton — 아이콘 단독 */
+.icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius-full); background: none; color: var(--icon-secondary); cursor: pointer; }
+.icon-btn:active { background: var(--bg-surface-secondary); }
+.icon-btn.sm { width: 28px; height: 28px; }

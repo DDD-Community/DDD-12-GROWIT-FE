@@ -1,0 +1,17 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="184.634" height="77.0211" viewBox="0 0 184.634 77.0211" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Vector 2" filter="url(#filter0_d_0_4)">
+<path d="M6.50454 39.0131L67.6419 4.13143C67.8169 4.03163 68.0178 3.98697 68.2185 4.00329L177.714 12.9049C178.692 12.9844 178.982 14.2774 178.133 14.7677L84.3546 68.8872C84.0981 69.0352 83.7891 69.0619 83.511 68.9601L6.65628 40.8207C5.85723 40.5281 5.76545 39.4348 6.50454 39.0131Z" fill="#EEE2D5"/>
+</g>
+<defs>
+<filter id="filter0_d_0_4" x="1.19209e-07" y="1.30385e-08" width="184.634" height="77.0211" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="2"/>
+<feGaussianBlur stdDeviation="3"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.02 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_4"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_4" result="shape"/>
+</filter>
+</defs>
+</svg>
