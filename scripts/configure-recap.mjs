@@ -27,9 +27,5 @@ if (process.env.NEXT_PUBLIC_RECAP_ENTRY_ENABLED === 'true') {
 <body><a href="${recapEntry}">Growit Recap 열기</a></body>
 </html>
 `;
-  await Promise.all(
-    ['index.html', 'home/index.html', 'login/index.html', 'login/email/index.html'].map((route) =>
-      writeFile(new URL(`../out/${route}`, import.meta.url), entryPage),
-    ),
-  );
+  await writeFile(new URL('../out/index.html', import.meta.url), entryPage);
 }
