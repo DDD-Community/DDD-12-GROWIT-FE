@@ -15,6 +15,7 @@ env:
   CLOUDFRONT_DISTRIBUTION_ID: ${{ github.ref_name == 'main' && vars.PROD_CLOUDFRONT_DISTRIBUTION_ID || vars.DEV_CLOUDFRONT_DISTRIBUTION_ID }}
   DEPLOY_API_URL: ${{ github.ref_name == 'main' && vars.PROD_API_URL || vars.DEV_API_URL }}
   DEPLOY_REDIRECT_URL: ${{ github.ref_name == 'main' && vars.PROD_REDIRECT_URL || vars.DEV_REDIRECT_URL }}
+  DEPLOY_RECAP_ENTRY_ENABLED: ${{ github.ref_name == 'main' && vars.PROD_RECAP_ENTRY_ENABLED || (github.ref_name == 'develop' && vars.DEV_RECAP_ENTRY_ENABLED) }}
   DEPLOY_FRONTEND_URL: ${{ github.ref_name == 'main' && vars.PROD_FRONTEND_URL || vars.DEV_FRONTEND_URL }}
 
 jobs:
@@ -35,10 +36,20 @@ jobs:
         run: yarn install --frozen-lockfile
       - name: Build static site
         env:
+          NEXT_PUBLIC_RECAP_ENTRY_ENABLED: ${{ env.DEPLOY_RECAP_ENTRY_ENABLED }}
           NEXT_PUBLIC_API_URL: ${{ env.DEPLOY_API_URL }}
           NEXT_PUBLIC_REDIRECT_URL: ${{ env.DEPLOY_REDIRECT_URL }}
           NEXT_PUBLIC_CLOUDFRONT_VIDEO_URL: ${{ vars.NEXT_PUBLIC_CLOUDFRONT_VIDEO_URL }}
         run: yarn build
+      - name: Verify Recap API for this origin
+        if: env.DEPLOY_RECAP_ENTRY_ENABLED == 'true'
+        run: |
+          response_headers=$(curl --fail --silent --show-error --max-time 15 \
+            --dump-header - --output /dev/null -X OPTIONS \
+            -H "Origin: $DEPLOY_FRONTEND_URL" -H "Access-Control-Request-Method: POST" \
+            -H "Access-Control-Request-Headers: Content-Type, X-Member, X-Key" \
+            https://growit-room-app.vercel.app/api/room)
+          printf '%s\n' "$response_headers" | tr -d '\r' | grep -Fxi "Access-Control-Allow-Origin: $DEPLOY_FRONTEND_URL"
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -55,4 +66,8 @@ jobs:
       - name: Invalidate CloudFront
         run: aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" --paths "/*"
       - name: Verify frontend
-        run: curl --fail --retry 5 --retry-delay 10 "$DEPLOY_FRONTEND_URL/login/"
+        run: |
+          curl --fail --retry 5 --retry-delay 10 "$DEPLOY_FRONTEND_URL/login/"
+          if [ "$DEPLOY_RECAP_ENTRY_ENABLED" = "true" ]; then
+            curl --fail --retry 5 --retry-delay 10 "$DEPLOY_FRONTEND_URL/recap/index.html"
+          fi
