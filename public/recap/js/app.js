@@ -357,6 +357,7 @@ function mySettingRows(onChange) {
       h("span", { class: "grow" }, h("b", {}, "배경 음악"), h("small", {}, "앱을 쓰는 동안 겨울 음악을 작게 깔아요. Recap을 볼 땐 잠깐 쉬어요."),
         h("button", { type: "button", class: "bgm-credit", onclick: () => { track("my_music_credit"); musicCreditSheet(); } }, "음악 출처")),
       h("label", { class: "switch" }, h("input", { type: "checkbox", role: "switch", "aria-label": "배경 음악", checked: bgmOn() ? true : null, onchange: (e) => { setBgm(e.target.checked); track(e.target.checked ? "bgm_on" : "bgm_off"); } }), h("i", { "aria-hidden": "true" }))),
+    h("a", { class: "setting-row", href: "/recap/connections/index.html" }, h("b", {}, "Google 데이터 연동")),
     h("button", { type: "button", class: "setting-row", onclick: () => { track("my_replay_start"); go("/?intro=1&again=1"); } },
       h("span", { class: "grow" }, h("b", {}, "처음부터 다시 보기"), h("small", {}, "시작하기 화면부터 다시 봐요. 모은 데이터와 들어간 방은 지우지 않아요."))),
   ].filter(Boolean);
