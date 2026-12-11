@@ -1,5 +1,10 @@
 import { recapApiOrigin } from "../js/api-config.js";
 
+const apiOrigin = recapApiOrigin || (location.origin === "https://grow-it.me" ? "https://api.grow-it.me" : "");
+if (location.origin === "https://www.grow-it.me") {
+  location.replace("https://grow-it.me" + location.pathname + location.search + location.hash);
+}
+
 const result = new URLSearchParams(location.hash.slice(1));
 const messages = {
   cancelled: "연결을 취소했어요.",
@@ -10,11 +15,15 @@ const messages = {
 if (location.hash) history.replaceState(null, "", location.pathname);
 
 async function request(provider, action, method = "GET", query = "") {
-  if (!recapApiOrigin) return { status: "unconfigured" };
-  const url = `${recapApiOrigin}/externals/recap/integrations/${provider}/${action}${query}`;
+  if (!apiOrigin) return { status: "unconfigured" };
+  const url = `${apiOrigin}/externals/recap/integrations/${provider}/${action}${query}`;
   const response = await fetch(url, { method, credentials: "include", cache: "no-store" });
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload.message || "Google 요청을 완료하지 못했어요.");
+  if (!response.ok) {
+    const error = new Error(payload.message || "Google 요청을 완료하지 못했어요.");
+    error.code = payload.code;
+    throw error;
+  }
   return payload;
 }
 
@@ -76,6 +85,10 @@ for (const section of document.querySelectorAll("[data-provider]")) {
       }));
       status.textContent = items.length === 0 ? "조회 결과가 없어요." : `${items.length}건 조회${nextCursor ? " · 처음 25건" : ""}`;
     } catch (error) {
+      if (error.code === "reauth_required") {
+        connection = { status: "reauth_required" };
+        list.replaceChildren();
+      }
       status.textContent = error.message;
     } finally {
       update();
