@@ -1,9 +1,11 @@
+import { recapApiOrigin } from "./api-config.js";
+
 const recapPage = "/recap/index.html";
 const roomIdPattern = /^[A-Za-z0-9_-]{8,24}$/;
 const roomPathPattern = /^\/r\/([A-Za-z0-9_-]{8,24})(?:\/(party|town))?\/?$/;
 const apiOrigin = location.hostname === "localhost" && location.port === "3011"
   ? "http://localhost:3012"
-  : "https://growit-room-app.vercel.app";
+  : recapApiOrigin;
 
 export function roomIdFromInvite(input) {
   const value = input.trim();
@@ -49,5 +51,12 @@ export const recapHistory = {
 };
 
 export function recapFetch(path, init) {
+  if (!apiOrigin) {
+    const body = JSON.stringify({ error: "회고 방과 영상 서버를 준비 중이에요.", code: "server" });
+    return Promise.resolve(new Response(body, {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    }));
+  }
   return fetch(apiOrigin + path, { ...init, credentials: "omit", redirect: "error" });
 }

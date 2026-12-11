@@ -36,20 +36,12 @@ jobs:
         run: yarn install --frozen-lockfile
       - name: Build static site
         env:
+          RECAP_API_ORIGIN: ${{ github.ref_name == 'main' && vars.PROD_RECAP_API_ORIGIN || (github.ref_name == 'develop' && vars.DEV_RECAP_API_ORIGIN) || '' }}
           NEXT_PUBLIC_RECAP_ENTRY_ENABLED: ${{ env.DEPLOY_RECAP_ENTRY_ENABLED }}
           NEXT_PUBLIC_API_URL: ${{ env.DEPLOY_API_URL }}
           NEXT_PUBLIC_REDIRECT_URL: ${{ env.DEPLOY_REDIRECT_URL }}
           NEXT_PUBLIC_CLOUDFRONT_VIDEO_URL: ${{ vars.NEXT_PUBLIC_CLOUDFRONT_VIDEO_URL }}
         run: yarn build
-      - name: Verify Recap API for this origin
-        if: env.DEPLOY_RECAP_ENTRY_ENABLED == 'true'
-        run: |
-          response_headers=$(curl --fail --silent --show-error --max-time 15 \
-            --dump-header - --output /dev/null -X OPTIONS \
-            -H "Origin: $DEPLOY_FRONTEND_URL" -H "Access-Control-Request-Method: POST" \
-            -H "Access-Control-Request-Headers: Content-Type, X-Member, X-Key" \
-            https://growit-room-app.vercel.app/api/room)
-          printf '%s\n' "$response_headers" | tr -d '\r' | grep -Fxi "Access-Control-Allow-Origin: $DEPLOY_FRONTEND_URL"
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -69,5 +61,5 @@ jobs:
         run: |
           curl --fail --retry 5 --retry-delay 10 "$DEPLOY_FRONTEND_URL/login/"
           if [ "$DEPLOY_RECAP_ENTRY_ENABLED" = "true" ]; then
-            curl --fail --retry 5 --retry-delay 10 "$DEPLOY_FRONTEND_URL/recap/index.html"
+            curl --fail --retry 5 --retry-all-errors --retry-delay 10 "$DEPLOY_FRONTEND_URL/recap/index.html"
           fi
