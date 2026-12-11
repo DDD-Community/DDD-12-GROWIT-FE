@@ -1,0 +1,12 @@
+main {
+  width: min(100%, 42rem);
+  margin: 0 auto;
+  padding: max(24px, env(safe-area-inset-top)) 16px 32px;
+}
+h1 { margin: 20px 0; }
+section { padding: 18px; margin-bottom: 12px; }
+h2, p { margin: 0 0 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions button { min-height: 44px; }
+ul { margin: 12px 0 0; padding-left: 20px; }
+li { margin: 6px 0; }
