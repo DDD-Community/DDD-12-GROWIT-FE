@@ -1,6 +1,8 @@
 import { recapApiOrigin } from "../js/api-config.js";
 
 const apiOrigin = recapApiOrigin || (location.origin === "https://grow-it.me" ? "https://api.grow-it.me" : "");
+const embedded = Boolean(window.ReactNativeWebView);
+document.getElementById("browser-help").hidden = !embedded;
 if (location.origin === "https://www.grow-it.me") {
   location.replace("https://grow-it.me" + location.pathname + location.search + location.hash);
 }
@@ -44,7 +46,7 @@ for (const section of document.querySelectorAll("[data-provider]")) {
     const state = connection?.status;
     for (const button of buttons) {
       if (button.dataset.action === "start") {
-        button.disabled = !["not_connected", "reauth_required"].includes(state);
+        button.disabled = embedded || !["not_connected", "reauth_required"].includes(state);
       } else {
         button.disabled = state !== "connected";
       }
