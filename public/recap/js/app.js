@@ -1,7 +1,8 @@
 import { recapHistory, recapPath, recapUrl, roomIdFromInvite } from "./growit-host.js";
 // 그로잇 회고 방: 방 만들기 → 초대 → 카드에 답하기 → 모두 답하면 공개 → 엔딩 크레딧
 import { h, icon, toast, sheet, sheetOpen, track } from "./dom.js";
-import { api, seat, saveSeat, myRooms, invitedRooms, openRoomInvite, photo, forgetPhoto, when, until, summarize, QNA_HIDDEN } from "./api.js";
+import { api, seat, saveSeat, myRooms, invitedRooms, openRoomInvite, restoreRoomHistory, photo, forgetPhoto, when, until, summarize, QNA_HIDDEN } from "./api.js";
+import { loadRoomHistory } from "./room-history.js";
 import { shrinkPhoto, readExifDate } from "./photo.js";
 import { playCredits } from "./credits.js";
 import { landingView } from "./landing.js";
@@ -95,7 +96,7 @@ function start() {
   // 시작 화면(랜딩)은 그로롱(3D)으로 정했어요. 홈과 회고 방에서는 픽셀 그로롱이 나와요.
   // 시작 화면은 그로롱의 집(집 → 창 안 그로롱)이 기본이에요. 촛불은 ?v=a, 사무실은 ?v=c 로 봐요. 시안 고르는 버튼은 없어요(onVariant 없음)
   // 맨 위 A/B 토글로 시작하기 연출을 비교해요: A = 그로롱의 집(b) · B = 책상 앞 그로롱(d). 고른 건 이 폰에 기억해요
-  const pick = ({ a: "a", c: "c", d: "d" })[new URLSearchParams(location.search).get("v")] || (localStorage.getItem(LAND_AB) === "d" ? "d" : "b");
+  const pick = ({ a: "a", c: "c", d: "d" })[new URLSearchParams(location.search).get("v")] || (lsGet(LAND_AB) === "d" ? "d" : "b");
   const landing = landingView({
     variant: pick, // ?v=a 촛불 · ?v=c 사무실 · ?v=d 책상
     // 주소의 ?v= 가 고른 안을 계속 덮어쓰지 않게, 토글을 누르면 주소에서 v 를 빼고 다시 그려요
@@ -474,13 +475,14 @@ function roomsView() {
   const joinedSection = rooms.length ? h("section", { class: "home-rooms", "aria-labelledby": "joined-rooms" },
     h("h2", { class: "rooms-section-title", id: "joined-rooms" }, "참여한 방"),
     h("ul", { class: "room-list" }, rooms.map(([id, s]) => roomRow(id, s, (st) => { todo += st.todo; tabBadge("rooms", todo); })))) : null;
-  $app.replaceChildren(
-    navEl,
-    h("main", { class: "home rooms-tab" },
-      h("section", { class: "home-head" }, h("p", { class: "sub" }, rooms.length ? `들어간 방 ${rooms.length}개 · ${QNA_HIDDEN ? "방마다 친구들과 Recap을 함께 열어 봐요" : "방마다 열린 카드에 답해요"}` : "친구들과 한 해를 돌아볼 방이에요")),
-      invitationSection, joinedSection, empty ? h("section", { class: "home-rooms" }, empty) : null),
-    fab(true), tabBar("rooms"));
+  const main = h("main", { class: "home rooms-tab" },
+    h("section", { class: "home-head" }, h("p", { class: "sub" }, rooms.length ? `들어간 방 ${rooms.length}개 · ${QNA_HIDDEN ? "방마다 친구들과 Recap을 함께 열어 봐요" : "방마다 열린 카드에 답해요"}` : "친구들과 한 해를 돌아볼 방이에요")),
+    invitationSection, joinedSection, empty ? h("section", { class: "home-rooms" }, empty) : null);
+  $app.replaceChildren(navEl, main, fab(true), tabBar("rooms"));
   setCta();
+  loadRoomHistory().then((changed) => {
+    if (changed && main.isConnected && !sheetOpen()) roomsView();
+  });
 }
 
 /* 홈에 들어오면(아직 불러온 데이터가 없을 때) 그로롱 AI와 데이터 모으기부터 권해요. 고르거나 "나중에 할게요"를 누르면 다시 묻지 않아요. */
@@ -1127,7 +1129,7 @@ function createView() {
     creating = true; next.disabled = true; next.textContent = "만드는 중…";
     try {
       const r = await api(null, { body: { action: "create", name: f.name, nick: f.nick, look: myLook(), cadence: f.cadence, meetAt: f.meetAt ? new Date(f.meetAt).toISOString() : null } });
-      saveSeat(r.roomId, { memberId: r.memberId, key: r.key, name: f.nick.trim(), roomName: f.name.trim() });
+      await saveSeat(r.roomId, { memberId: r.memberId, key: r.key, name: f.nick.trim(), roomName: f.name.trim() });
       lsSet(STARTED, "1");
       track("room_create");
       recapHistory.replaceState(null, "", "/?tab=rooms"); // 뒤로 가면 방 만들기가 아니라 회고 방 목록으로
@@ -1251,7 +1253,7 @@ async function joinScreen(id) {
     btn.disabled = true;
     try {
       const r = await api(null, { body: { action: "join", roomId: id, nick: name, look: myLook() } });
-      saveSeat(id, { memberId: r.memberId, key: r.key, name, roomName: p.name });
+      await saveSeat(id, { memberId: r.memberId, key: r.key, name, roomName: p.name });
       lsSet(STARTED, "1");
       track("room_join");
       if (roomIdFromPath() === id) { view = null; room(id); }
@@ -2200,7 +2202,11 @@ async function refresh() {
 }
 function startPoll() { stopPoll(); poll = setInterval(() => { if (!document.hidden) refresh(); }, 15000); }
 function stopPoll() { clearInterval(poll); poll = null; }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && poll) refresh(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (poll) refresh();
+  else if (document.querySelector("main.rooms-tab") && !sheetOpen()) roomsView();
+});
 
 /* ---------- 엔딩 크레딧 ---------- */
 async function openCredits(memberId) {
@@ -2252,9 +2258,11 @@ function route() {
   // 처음 온 사람은 시작 화면, 한 번 시작했거나 들어간 방이 있으면 홈
   if (intro || (!lsGet(STARTED) && !Object.keys(myRooms()).length)) start(); else home();
 }
-window.addEventListener("popstate", route);
 initBgm(); // 서비스 전체 겨울 배경 음악(첫 터치에 시작)
-route();
+restoreRoomHistory().finally(() => {
+  window.addEventListener("popstate", route);
+  route();
+});
 // Recap 영상이 완성되면(이 기기에서 지켜보던 영상) 들어간 방에 자동으로 올려요. 지금 보고 있는 방이면 다시 그려요
 onReels((x) => {
   if (!x || x.stage !== "ready") return;
