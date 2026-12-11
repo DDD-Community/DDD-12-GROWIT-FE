@@ -7,7 +7,6 @@ function readAll() { try { return JSON.parse(localStorage.getItem(STORE) || "{}"
 function writeAll(v) { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch { /* 저장 못 해도 이번 방문은 계속돼요 */ } }
 export const myRooms = () => readAll();
 export const seat = (roomId) => readAll()[roomId] || null;
-export function dropSeat(roomId) { const all = readAll(); delete all[roomId]; writeAll(all); }
 // v.at을 주면 그 시각을 그대로 써요(별명만 바꿀 때 방 목록 순서가 안 바뀌게)
 export function saveSeat(roomId, v) { const all = readAll(); all[roomId] = { ...(all[roomId] || {}), ...v, at: v.at || Date.now() }; writeAll(all); }
 

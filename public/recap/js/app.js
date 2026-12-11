@@ -1,7 +1,7 @@
 import { recapHistory, recapPath, recapUrl, roomIdFromInvite } from "./growit-host.js";
 // 그로잇 회고 방: 방 만들기 → 초대 → 카드에 답하기 → 모두 답하면 공개 → 엔딩 크레딧
 import { h, icon, toast, sheet, sheetOpen, track } from "./dom.js";
-import { api, seat, saveSeat, dropSeat, myRooms, photo, forgetPhoto, when, until, summarize, QNA_HIDDEN } from "./api.js";
+import { api, seat, saveSeat, myRooms, photo, forgetPhoto, when, until, summarize, QNA_HIDDEN } from "./api.js";
 import { shrinkPhoto, readExifDate } from "./photo.js";
 import { playCredits } from "./credits.js";
 import { landingView } from "./landing.js";
@@ -460,9 +460,11 @@ function roomsView() {
     ? h("ul", { class: "room-list" }, rooms.map(([id, s]) => roomRow(id, s, (st) => { todo += st.todo; tabBadge("rooms", todo); })))
     : h("div", { class: "surface home-empty" },
         h("img", { class: "home-empty-img", src: "/recap/img/rooms/empty-candle.png", alt: "", width: "96", height: "76" }), // 임시 그림(2026 초)
-        h("b", {}, "연말 모임이 계획되어있나요?"),
-        h("p", { class: "muted" }, "친구들을 초대해 연말 콘텐츠를 만들어보세요"),
-        h("button", { class: "btn primary", onclick: () => createSheet() }, icon.plus(18), "방 만들기"));
+        h("b", {}, "이 기기에 저장된 참여 방이 없어요"),
+        h("p", { class: "muted" }, "친구에게 받은 초대 링크로 들어갈 수 있어요."),
+        h("div", { class: "cta-row" },
+          h("button", { class: "btn primary", onclick: () => linkSheet() }, "초대 링크로 들어가기"),
+          h("button", { class: "btn ghost", onclick: () => createSheet() }, "방 만들기")));
   $app.replaceChildren(
     navEl,
     h("main", { class: "home rooms-tab" },
@@ -956,8 +958,9 @@ function roomRow(id, s, report) {
     chip.hidden = false; chip.textContent = st.chip.text; chip.className = "chip" + (st.chip.cls ? " " + st.chip.cls : "");
     const todo = st.todo, myCredits = { canView: st.credits };
     if (report) report({ todo, credits: myCredits && myCredits.canView ? 1 : 0 });
-  }).catch((e) => {
-    if (e.status === 404) { dropSeat(id); li.classList.add("gone"); sub.textContent = "60일이 지나 사라진 방이에요"; li.querySelector("a").removeAttribute("href"); li.querySelector("a").onclick = (ev) => ev.preventDefault(); }
+  }).catch(() => {
+    // 목록의 상태 조회가 실패해도 서버가 복구되면 같은 참여 열쇠로 다시 열 수 있어요.
+    sub.textContent = "방 정보를 불러오지 못했어요. 다시 열어 주세요.";
   });
   return li;
 }
@@ -1159,7 +1162,6 @@ async function room(id) {
     view = await api({ id }, { roomId: id });
     view.clientAt = Date.now();
   } catch (e) {
-    if (e.status === 401) { dropSeat(id); return joinScreen(id); }
     return errorScreen(e.message);
   }
   if (view.preview) return joinScreen(id); // 열쇠가 맞지 않으면 미리보기가 와요
