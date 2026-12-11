@@ -46,9 +46,16 @@ export function storyOf(note, photo) {
 }
 
 /** @returns {{ ready: boolean, missing: string[], count: number, fields: object }} */
+// 음악은 곡 목록이 있어야 모은 걸로 쳐요: 리캡 링크로 읽었거나(url), 결산 캡처를 AI 로 읽었을 때(shot)
+export const hasSongs = (link) => !!(link && (link.url || (link.shot && Array.isArray(link.tracks) && link.tracks.length)));
+
 export function videoFields({ photoItem, musicItem, word = "", next = "", goal = "", name = "", notes = [], answers = [], bgm = null, saju = "", year = 2026 } = {}) {
   const photos = photoItem && photoItem.meta && Array.isArray(photoItem.meta.photos) ? photoItem.meta.photos : [];
-  const recap = (musicItem && musicItem.meta && musicItem.meta.link && musicItem.meta.link.url) || "";
+  const link = (musicItem && musicItem.meta && musicItem.meta.link) || null;
+  const recap = (link && link.url) || "";
+  // 리캡 링크 없이 결산 캡처에서 읽은 곡(shot)은 곡 목록을 그대로 보내요. 영상 서버가 가수 + 제목으로 찾아 BGM 을 깔아요
+  const songs = !recap && link && link.shot && Array.isArray(link.tracks)
+    ? link.tracks.filter((t) => t && t.title).slice(0, 10).map((t) => ({ title: clip(t.title, 80), artist: clip(t.artist, 40) })) : [];
   const missing = [];
   if (photos.length < MIN_PHOTOS) missing.push("photos");
   if (!(photoItem && photoItem.meta && photoItem.meta.bigId)) missing.push("big");
@@ -60,6 +67,7 @@ export function videoFields({ photoItem, musicItem, word = "", next = "", goal =
     fields: {
       name: clip(name, 20) || "나",
       recap,
+      songs,
       months: photos.map((p) => monthOf(p.taken, year)),
       stories: photos.map((p, i) => storyOf(notes[i], p)),
       word: clip(word, 80),
