@@ -360,6 +360,9 @@ function mySettingRows(onChange) {
         h("button", { type: "button", class: "bgm-credit", onclick: () => { track("my_music_credit"); musicCreditSheet(); } }, "음악 출처")),
       h("label", { class: "switch" }, h("input", { type: "checkbox", role: "switch", "aria-label": "배경 음악", checked: bgmOn() ? true : null, onchange: (e) => { setBgm(e.target.checked); track(e.target.checked ? "bgm_on" : "bgm_off"); } }), h("i", { "aria-hidden": "true" }))),
     h("a", { class: "setting-row", href: "/recap/connections/index.html" }, h("b", {}, "Google 데이터 연동")),
+    window.ReactNativeWebView
+      ? h("a", { class: "setting-row", href: "/home/?view=growit" }, h("b", {}, "그로잇 홈"))
+      : h("a", { class: "setting-row", href: "/login/" }, h("b", {}, "그로잇 로그인")),
     h("button", { type: "button", class: "setting-row", onclick: () => { track("my_replay_start"); go("/?intro=1&again=1"); } },
       h("span", { class: "grow" }, h("b", {}, "처음부터 다시 보기"), h("small", {}, "시작하기 화면부터 다시 봐요. 모은 데이터와 들어간 방은 지우지 않아요."))),
   ].filter(Boolean);
