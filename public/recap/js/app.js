@@ -1,7 +1,7 @@
 import { recapHistory, recapPath, recapUrl, roomIdFromInvite } from "./growit-host.js";
 // 그로잇 회고 방: 방 만들기 → 초대 → 카드에 답하기 → 모두 답하면 공개 → 엔딩 크레딧
 import { h, icon, toast, sheet, sheetOpen, track } from "./dom.js";
-import { api, seat, saveSeat, myRooms, photo, forgetPhoto, when, until, summarize, QNA_HIDDEN } from "./api.js";
+import { api, seat, saveSeat, myRooms, invitedRooms, openRoomInvite, photo, forgetPhoto, when, until, summarize, QNA_HIDDEN } from "./api.js";
 import { shrinkPhoto, readExifDate } from "./photo.js";
 import { playCredits } from "./credits.js";
 import { landingView } from "./landing.js";
@@ -124,7 +124,7 @@ function onboarding(step = "tutorial", invite = null) {
     // 이미 동의했으면(시작 화면에서 동의함) 튜토리얼이 끝나면 바로 다음 단계로, 아니면(초대 링크로 옴) 마지막 장 위로 약관 동의 바텀시트
     const next = () => { lsSet(STARTED, "1"); if (invite) joinScreen(invite.id); else onboarding("link"); };
     $app.replaceChildren(tutorialView({ invite, onDone: () => (hasConsent() ? next() : termsSheet({ onAgree: () => { track("terms_agree"); next(); } })),
-      onBack: () => (invite ? go("/?intro=1") : start()) }));
+      onBack: () => (invite ? go("/?tab=rooms") : start()) }));
   } else {
     $app.replaceChildren(linkView({
       preview: async (id) => (await api({ id })).preview || null,
@@ -138,8 +138,10 @@ function onboarding(step = "tutorial", invite = null) {
 // 초대 링크로 처음 온 사람: 방 이름을 먼저 찾아 튜토리얼 첫 장에 보여 줘요
 async function inviteOnboarding(id) {
   let p = null;
-  try { p = (await api({ id })).preview; } catch { /* 방을 못 찾으면 입장 화면이 안내해요 */ }
-  if (!p) return joinScreen(id);
+  try { p = await openRoomInvite(id); }
+  catch (e) { if (roomIdFromPath() === id) errorScreen(e.message); return; }
+  if (roomIdFromPath() !== id) return;
+  if (!p) return errorScreen("방을 찾지 못했어요.");
   onboarding("tutorial", { id, name: p.name, host: p.members[0] || "친구" });
 }
 function howSheet() {
@@ -450,22 +452,33 @@ function roomsView() {
   stopPoll(); view = null; roomStage = null; xmasRoom = null; tadaRoom = null;
   document.title = "회고 방 · 그로잇";
   const rooms = joinedRoomEntries().sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  const invites = invitedRooms();
   const navEl = nav(null, false, "회고 방");
   let todo = 0;
-  const list = rooms.length
-    ? h("ul", { class: "room-list" }, rooms.map(([id, s]) => roomRow(id, s, (st) => { todo += st.todo; tabBadge("rooms", todo); })))
-    : h("div", { class: "surface home-empty" },
+  const empty = !rooms.length && !invites.length
+    ? h("div", { class: "surface home-empty" },
         h("img", { class: "home-empty-img", src: "/recap/img/rooms/empty-candle.png", alt: "", width: "96", height: "76" }), // 임시 그림(2026 초)
-        h("b", {}, "이 기기에 저장된 참여 방이 없어요"),
+        h("b", {}, "이 기기에 저장된 방이 없어요"),
         h("p", { class: "muted" }, "친구에게 받은 초대 링크로 들어갈 수 있어요."),
         h("div", { class: "cta-row" },
           h("button", { class: "btn primary", onclick: () => linkSheet() }, "초대 링크로 들어가기"),
-          h("button", { class: "btn ghost", onclick: () => createSheet() }, "방 만들기")));
+          h("button", { class: "btn ghost", onclick: () => createSheet() }, "방 만들기"))) : null;
+  const invitationSection = invites.length ? h("section", { class: "home-rooms", "aria-labelledby": "invited-rooms" },
+    h("h2", { class: "rooms-section-title", id: "invited-rooms" }, "초대받은 방"),
+    h("ul", { class: "room-list" }, invites.map(({ id, name }) => {
+      const entry = `/r/${id}?join=1`;
+      return h("li", {}, h("a", { class: "surface room-row", href: recapUrl(entry), onclick: (e) => { e.preventDefault(); go(entry); } },
+        h("span", { class: "grow" }, h("b", { class: "room-name" }, name)),
+        h("span", { class: "chip soft" }, "입장하기"), h("span", { class: "chev" }, icon.back(18))));
+    }))) : null;
+  const joinedSection = rooms.length ? h("section", { class: "home-rooms", "aria-labelledby": "joined-rooms" },
+    h("h2", { class: "rooms-section-title", id: "joined-rooms" }, "참여한 방"),
+    h("ul", { class: "room-list" }, rooms.map(([id, s]) => roomRow(id, s, (st) => { todo += st.todo; tabBadge("rooms", todo); })))) : null;
   $app.replaceChildren(
     navEl,
     h("main", { class: "home rooms-tab" },
       h("section", { class: "home-head" }, h("p", { class: "sub" }, rooms.length ? `들어간 방 ${rooms.length}개 · ${QNA_HIDDEN ? "방마다 친구들과 Recap을 함께 열어 봐요" : "방마다 열린 카드에 답해요"}` : "친구들과 한 해를 돌아볼 방이에요")),
-      h("section", { class: "home-rooms" }, list)),
+      invitationSection, joinedSection, empty ? h("section", { class: "home-rooms" }, empty) : null),
     fab(true), tabBar("rooms"));
   setCta();
 }
@@ -1152,7 +1165,10 @@ function linkSheet() {
 
 /* ---------- 방 ---------- */
 async function room(id) {
-  if (!seat(id)) return hasConsent() ? joinScreen(id) : inviteOnboarding(id);
+  if (!seat(id)) {
+    const fromList = new URLSearchParams(location.search).get("join") === "1";
+    return hasConsent() || fromList ? joinScreen(id) : inviteOnboarding(id);
+  }
   if (!view || view.room.id !== id) { $app.replaceChildren(nav(), h("main", {}, h("div", { class: "loading" }, h("div", { class: "spinner" }), "방을 불러오는 중"))); setCta(); }
   try {
     view = await api({ id }, { roomId: id });
@@ -1220,32 +1236,39 @@ function errorScreen(msg) {
 
 async function joinScreen(id) {
   stopPoll();
-  $app.replaceChildren(nav(), h("main", {}, h("div", { class: "loading" }, h("div", { class: "spinner" }), "방을 찾는 중")));
+  $app.replaceChildren(nav(null, "/?tab=rooms"), h("main", {}, h("div", { class: "loading" }, h("div", { class: "spinner" }), "방을 찾는 중")));
   setCta();
   let p;
-  try { p = (await api({ id })).preview; } catch (e) { return errorScreen(e.message); }
+  try { p = await openRoomInvite(id); }
+  catch (e) { if (roomIdFromPath() === id) errorScreen(e.message); return; }
+  if (roomIdFromPath() !== id) return;
   if (!p) return errorScreen("방을 찾지 못했어요.");
   document.title = `${p.name} · 그로잇 회고 방`;
   let nickVal = myNick();
   const err = h("p", { class: "form-error", role: "alert", hidden: true });
   const btn = h("button", { class: "btn lg primary block", type: "submit", disabled: p.full ? true : null }, p.full ? "방이 다 찼어요" : "이 별명으로 들어가기");
-  const form = h("form", { class: "stack", onsubmit: async (e) => {
-    e.preventDefault();
-    if (!nickVal.trim()) { err.textContent = "별명을 적어 주세요."; err.hidden = false; return; }
+  async function join(name) {
     btn.disabled = true;
     try {
-      const r = await api(null, { body: { action: "join", roomId: id, nick: nickVal, look: myLook() } });
-      saveSeat(id, { memberId: r.memberId, key: r.key, name: nickVal.trim(), roomName: p.name });
+      const r = await api(null, { body: { action: "join", roomId: id, nick: name, look: myLook() } });
+      saveSeat(id, { memberId: r.memberId, key: r.key, name, roomName: p.name });
       lsSet(STARTED, "1");
       track("room_join");
-      view = null; room(id);
+      if (roomIdFromPath() === id) { view = null; room(id); }
     } catch (x) { err.textContent = x.message; err.hidden = false; btn.disabled = false; }
+  }
+  const form = h("form", { class: "stack", onsubmit: (e) => {
+    e.preventDefault();
+    const name = nickVal.trim();
+    if (!name) { err.textContent = "별명을 적어 주세요."; err.hidden = false; return; }
+    if (hasConsent()) join(name);
+    else termsSheet({ onAgree: () => { track("terms_agree"); join(name); } });
   } },
     h("div", { class: "field" }, h("label", { for: "j-nick" }, "내 별명"),
       h("input", { class: "input", id: "j-nick", maxlength: "12", placeholder: "친구들이 알아볼 이름", autocomplete: "nickname", value: nickVal, oninput: (e) => { nickVal = e.target.value; } }),
       h("p", { class: "field-desc" }, "가입은 없어요. 이 폰에 열쇠가 저장돼서, 다음에도 이 폰으로 들어오면 돼요.")),
     err, btn);
-  $app.replaceChildren(nav(), h("main", {},
+  $app.replaceChildren(nav(null, "/?tab=rooms"), h("main", {},
     h("section", { class: "hero" },
       h("p", { class: "eyebrow" }, "회고 방 초대"),
       h("h1", {}, p.name),
@@ -2221,8 +2244,8 @@ function route() {
   if (qs.get("tab") === "my" || qs.get("tab") === "credits") return myView(); // 예전 리캡 모음 주소도 My 로
   if (qs.get("tab") === "rooms") return roomsView();
   const intro = qs.get("intro") === "1";
-  // Growit 앱은 첫 진입에 intro를 붙여요. 이 WebView에 참여 기록이 있으면 방 목록부터 열어요.
-  if (intro && qs.get("again") !== "1" && joinedRoomEntries().length) {
+  // 저장된 초대나 참여 기록이 있으면 첫 진입에 방 목록부터 열어요.
+  if (intro && qs.get("again") !== "1" && (joinedRoomEntries().length || invitedRooms().length)) {
     recapHistory.replaceState(history.state, "", "/?tab=rooms");
     return roomsView();
   }
