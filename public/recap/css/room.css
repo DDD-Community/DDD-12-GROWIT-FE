@@ -3254,3 +3254,6 @@ body:has(.landing.dk.near) { background: #d78c45; } /* 다가가면 바깥(브�
 .reels .rl-bgm-row:has(input:checked) { background: rgba(187, 244, 81, .16); box-shadow: 0 0 0 2px var(--bg-fill-brand-primary, #bbf451) inset; }
 .reels .rl-bgm-row input { accent-color: #bbf451; }
 .reels .rl-bgm-cover { background: rgba(255, 255, 255, .08); }
+/* 초대 창: 친구에게 보낼 초대장(1200×630) */
+.invite-pic { display: block; width: 100%; aspect-ratio: 1200 / 630; border-radius: 14px; margin: 4px 0 12px; object-fit: cover; box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
+.invite-save { margin-top: 8px; }

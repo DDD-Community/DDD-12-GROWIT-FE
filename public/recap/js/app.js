@@ -27,6 +27,8 @@ import { drawGrorong } from "./grorong.js";
 import { mountXmasRoom } from "./xmas-room.js";
 import { sweepOldVideos } from "./video-owner.js";
 import { initBgm, bgmOn, setBgm, bgmScene } from "./bgm.js";
+import { inviteDataUrl, inviteBlob } from "./invite-card.js";
+import { shareBlob } from "./snap.js";
 
 const $app = document.getElementById("app");
 const $cta = document.getElementById("cta");
@@ -1929,14 +1931,22 @@ async function enterTown() {
 /* ---------- 초대 ---------- */
 function inviteSheet(first) {
   const url = inviteUrl(view.room.id);
+  const info = { name: view.room.name, host: (view.members.find((m) => m.host) || {}).name || "", meetAt: view.room.meetAt };
+  const pic = h("img", { class: "invite-pic", alt: "친구에게 보낼 초대장", hidden: true });
   const s = sheet({ title: first ? "방이 만들어졌어요" : "친구 초대하기", sub: "링크를 단톡방에 보내면 별명만 적고 바로 들어와요." });
   const text = `${view.room.name}에서 올해를 같이 돌아보자! 카드 10장에 답하면 모임 날 서로의 엔딩 크레딧을 볼 수 있어.`;
   s.body.append(
+    pic,
     h("div", { class: "link-box" }, h("span", {}, url)),
     h("div", { class: "cta-row" },
       h("button", { class: "btn lg secondary", onclick: async () => { if (await copy(url)) { toast("링크를 복사했어요"); track("invite_copy"); } } }, icon.copy(18), "링크 복사"),
       navigator.share ? h("button", { class: "btn lg primary", onclick: async () => { try { await navigator.share({ title: view.room.name, text, url }); track("invite_copy"); } catch { /* 닫음 */ } } }, icon.share(18), "보내기") : null),
+    h("button", { class: "btn ghost block invite-save", type: "button", onclick: async () => {
+      try { const r = await shareBlob(await inviteBlob(info), "growit-invite.jpg", view.room.name); track("invite_img_save"); if (r === "saved") toast("초대장을 저장했어요"); } catch (e) { toast(e.message || "초대장을 만들지 못했어요"); }
+    } }, "초대장 이미지 저장"),
     h("p", { class: "muted" }, "한 방에 12명까지 들어올 수 있어요. 카톡 안에서 열리면 사진 올리기가 막힐 수 있어서, 오른쪽 위 메뉴에서 '다른 브라우저로 열기'를 권해요."));
+  // 초대장 그림은 이 폰에서 그려요. 링크 미리보기용으로 서버에 올리는 건 BE 에 길이 생기면 넣어요(원본 growit-recap #54)
+  inviteDataUrl(info).then((img) => { pic.src = img; pic.hidden = false; }).catch(() => { /* 못 그려도 링크는 그대로 보낼 수 있어요 */ });
 }
 
 /* ---------- 카드 하나 ---------- */
