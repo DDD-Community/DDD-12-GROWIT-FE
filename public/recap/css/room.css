@@ -648,7 +648,7 @@ main.my-credits { padding-bottom: calc(110px + var(--safe-b)); }
 .gacha-page { position: fixed; inset: 0; z-index: 38; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain;
   background: var(--bg-surface-primary); animation: gacha-page-in .28s ease-out; }
 @keyframes gacha-page-in { from { transform: translateY(24px); opacity: 0; } }
-.gacha-top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 8px; color: #fff; background: #3aa0f5; }
+.gacha-top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; height: calc(56px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 8px 0; color: #fff; background: #3aa0f5; }
 .gacha-top b { flex: 1; text-align: center; font-size: 16px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gacha-top .icon-btn { color: #fff; }
 .gacha-top-space { width: 44px; flex: none; }
@@ -1437,6 +1437,13 @@ main.me-home { min-height: 100dvh; padding-top: calc(10px + env(safe-area-inset-
 .mh-room { position: relative; align-self: stretch; margin: 0 calc(-1 * var(--gutter)); }
 .mh-room .stage { border-radius: 0; box-shadow: none; background: transparent; }
 .mh-room .stage-say { font-size: 13px; padding: 7px 11px; white-space: nowrap; max-width: none; }
+/* 다크 모드: 홈 방 위 말풍선도 어두운 카드 색으로(흰 말풍선이 어두운 홈에서 튀었어요) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mh-room .stage-say { background: #232326; color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12) inset, 0 6px 16px rgba(0, 0, 0, .35); }
+  :root:not([data-theme="light"]) .mh-room .stage-say::after { background: #232326; box-shadow: 1px 1px 0 0 rgba(255, 255, 255, .12); }
+}
+:root[data-theme="dark"] .mh-room .stage-say { background: #232326; color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12) inset, 0 6px 16px rgba(0, 0, 0, .35); }
+:root[data-theme="dark"] .mh-room .stage-say::after { background: #232326; box-shadow: 1px 1px 0 0 rgba(255, 255, 255, .12); }
 /* 흰 시트: 레벨 카드 + 내 데이터 폴더 */
 .mh-sheet { margin: 24px calc(-1 * var(--gutter)) 0; padding: 24px var(--gutter) 28px; border-radius: 28px 28px 0 0; background: #fff; box-shadow: 0 -6px 24px rgba(80, 80, 150, .08); min-height: 50vh; }
 main.home.me-home { position: relative; padding-top: env(safe-area-inset-top, 0px); } /* 방이 맨 위부터 시작하고 설정 버튼은 그 위에 떠 있어요 */
@@ -1605,6 +1612,7 @@ main.aic { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
 .aic-form .input:focus, .aic-form .input:focus-visible { outline: none; box-shadow: none; }
 .aic-send { width: 44px; height: 44px; border: 0; border-radius: var(--radius-full); background: var(--bg-fill-brand-primary); color: var(--text-on-brand); display: grid; place-items: center; cursor: pointer; }
 .aic-foot { font-size: 11px; }
+main.aic .aic-make { flex: none; align-self: stretch; width: auto; margin: var(--space-100) var(--space-200) 0; } /* 필수 데이터를 다 모으면 입력창 위에 늘 떠요 */
 
 /* 홈: 첫 데이터 전에는 방 가운데에 알. 1개만 넣으면 깨지고 내 그로롱이 나타나요 */
 .mh-room.is-egg .stage-say { display: none; }
@@ -2069,7 +2077,11 @@ main.create-flow { background: #171717; }
 .rl-lb-nav.prev { left: 12px; }
 .rl-lb-nav.next { right: 12px; }
 .rl-lb-nav.next svg { transform: scaleX(-1); }
-.rl-lb-cap { margin: 0; padding: 8px 20px max(20px, env(safe-area-inset-bottom)); text-align: center; font-size: 14px; opacity: .85; min-height: 1.4em; }
+.rl-lb-cap { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 8px 16px max(16px, env(safe-area-inset-bottom)); }
+.rl-lb-when { text-align: center; font-size: 13px; opacity: .7; }
+.rl-lb-note.input { width: 100%; background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .16); color: #fff; }
+.rl-lb-note.input::placeholder { color: rgba(255, 255, 255, .5); }
+.rl-lb-note.input:focus { border-color: var(--bg-fill-brand-primary, #bbf451); }
 @keyframes rlLbIn { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rl-lb { animation: none; } }
 .rl-note { flex: 1; min-width: 0; }
@@ -2466,9 +2478,13 @@ img.tw-act-ico { width: 34px; height: 34px; object-fit: contain; filter: drop-sh
 @keyframes tw-rx-up { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .tw-rx-head { grid-column: 1 / -1; margin: 0 0 -2px; text-align: center; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .92); text-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
 .tw-rx-head b { font-weight: 800; color: #d9f99d; }
+.tw-acts.solo { grid-template-columns: repeat(4, 1fr); } /* 혼자일 때: 안녕 · 춤 · 폭죽 · 하트 */
+.tw-rx-head { position: relative; }
+.tw-rx-x { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; min-height: 0 !important; padding: 0 !important; border-radius: 50% !important; background: rgba(9, 9, 11, .6) !important; color: #fff; }
 .tw-stage:not(.rx-on) .tw-near { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 .tw-stage.rx-on .tw-near { bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
 .tw-stage.in-on .tw-near { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); } /* 집 안: 행동 줄(86px) 위 */
+.tw-stage.in-on.rx-on .tw-near { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); } /* 집 안에서 집주인 리액션 줄(제목 포함)이 올라왔을 때 */
 .tw-rx-toast { position: absolute; left: 50%; top: calc(74px + env(safe-area-inset-top, 0px)); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px;
   background: rgba(255, 250, 240, .96); color: #3c281c; font-size: 14px; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); animation: tw-rx-toast 2.6s ease both; pointer-events: none; }
 .tw-rx-toast img { width: 34px; height: 34px; object-fit: contain; }
@@ -3231,3 +3247,13 @@ body:has(.landing.dk.near) { background: #d78c45; } /* 다가가면 바깥(브�
 .tw-cam-pv-card img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .45); background: #222; }
 .tw-cam-pv-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .tw-cam-flash.go, .tw-cam-pv-card { animation: none; } }
+
+.rl-music .rl-music-re { margin-top: 12px; }
+/* 다시 만들기 화면의 음악 고르기: 릴스 화면은 어두워서 줄 바탕도 어두운 카드 색으로(흰 바탕에 흰 글씨가 되지 않게) */
+.reels .rl-bgm-row { background: rgb(23, 23, 23); box-shadow: 0 0 0 1px rgba(255, 255, 255, .1) inset; }
+.reels .rl-bgm-row:has(input:checked) { background: rgba(187, 244, 81, .16); box-shadow: 0 0 0 2px var(--bg-fill-brand-primary, #bbf451) inset; }
+.reels .rl-bgm-row input { accent-color: #bbf451; }
+.reels .rl-bgm-cover { background: rgba(255, 255, 255, .08); }
+/* 초대 창: 친구에게 보낼 초대장(1200×630) */
+.invite-pic { display: block; width: 100%; aspect-ratio: 1200 / 630; border-radius: 14px; margin: 4px 0 12px; object-fit: cover; box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
+.invite-save { margin-top: 8px; }

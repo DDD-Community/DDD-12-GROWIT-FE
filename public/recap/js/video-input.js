@@ -46,9 +46,16 @@ export function storyOf(note, photo) {
 }
 
 /** @returns {{ ready: boolean, missing: string[], count: number, fields: object }} */
+// 음악은 곡 목록이 있어야 모은 걸로 쳐요: 리캡 링크로 읽었거나(url), 결산 캡처를 AI 로 읽었을 때(shot)
+export const hasSongs = (link) => !!(link && (link.url || (link.shot && Array.isArray(link.tracks) && link.tracks.length)));
+
 export function videoFields({ photoItem, musicItem, word = "", next = "", goal = "", name = "", notes = [], answers = [], bgm = null, saju = "", year = 2026 } = {}) {
   const photos = photoItem && photoItem.meta && Array.isArray(photoItem.meta.photos) ? photoItem.meta.photos : [];
-  const recap = (musicItem && musicItem.meta && musicItem.meta.link && musicItem.meta.link.url) || "";
+  const link = (musicItem && musicItem.meta && musicItem.meta.link) || null;
+  const recap = (link && link.url) || "";
+  // 리캡 링크 없이 결산 캡처에서 읽은 곡(shot)은 곡 목록을 그대로 보내요. 영상 서버가 가수 + 제목으로 찾아 BGM 을 깔아요
+  const songs = !recap && link && link.shot && Array.isArray(link.tracks)
+    ? link.tracks.filter((t) => t && t.title).slice(0, 10).map((t) => ({ title: clip(t.title, 80), artist: clip(t.artist, 40) })) : [];
   const missing = [];
   if (photos.length < MIN_PHOTOS) missing.push("photos");
   if (!(photoItem && photoItem.meta && photoItem.meta.bigId)) missing.push("big");
@@ -60,13 +67,15 @@ export function videoFields({ photoItem, musicItem, word = "", next = "", goal =
     fields: {
       name: clip(name, 20) || "나",
       recap,
+      songs,
       months: photos.map((p) => monthOf(p.taken, year)),
       stories: photos.map((p, i) => storyOf(notes[i], p)),
       word: clip(word, 80),
       next: clip(next || goal, 80),
       answers: cleanAnswers([...answers, ...(next ? [{ label: "내년의 나에게", value: next }] : [])]),
       cards: [], // 아래에서 months · answers 로 채워요
-      bgmTrack: bgm && bgm.title ? { title: clip(bgm.title, 80), artist: clip(bgm.artist, 40) } : null,
+      // 가수는 비워 보내요: 영상 서버는 가수를 유튜브 채널 이름으로 읽어서 방 앱과 다를 수 있어요. 비우면 제목만으로 찾아요
+      bgmTrack: bgm && bgm.title ? { title: clip(bgm.title, 80), artist: "" } : null,
       saju: clip(saju, SAJU_MAX),
     },
   };
@@ -96,12 +105,23 @@ export function planCards(months, answers) {
   return out.sort((a, b) => (a.month ?? 13) - (b.month ?? 13));
 }
 
-// 릴스 BGM 후보: 가장 많이 들은 가수 5명의 대표곡(많이 들은 순). 대표곡을 모르는 가수는 저장된 곡 목록에서 찾고, 그래도 없으면 빼요
-export const BGM_CHOICES = 5;
+// 릴스 BGM 후보: 가장 많이 들은 가수 5명의 곡(많이 들은 순)
+// 영상 서버는 리캡에서 앞 SERVER_TRACKS 곡만 읽고, 고른 곡을 그 안에서 제목으로 찾아요. 못 찾으면 첫 곡을 깔아요
+// (growit-recap src/lib/music.ts MAX_TRACKS · preferTrack). 그래서 후보는 앞 10곡 안에서만 골라요.
+// 많이 들은 가수의 곡이 앞 10곡에 없으면 앞쪽 곡으로 채워요. 곡 목록이 저장돼 있지 않은 예전 링크만 대표곡(rep)을 써요
+export const BGM_CHOICES = 5, SERVER_TRACKS = 10;
 export function bgmChoices(link) {
-  const l = link || {}, tracks = Array.isArray(l.tracks) ? l.tracks : [];
+  const l = link || {}, tracks = Array.isArray(l.tracks) ? l.tracks.filter((t) => t && t.title) : [];
+  const artists = (Array.isArray(l.artists) ? l.artists : []).slice(0, BGM_CHOICES);
   const out = [];
-  for (const a of (Array.isArray(l.artists) ? l.artists : []).slice(0, BGM_CHOICES)) {
+  if (tracks.length) {
+    const head = tracks.slice(0, SERVER_TRACKS), seen = new Set();
+    const push = (t, n) => { if (out.length >= BGM_CHOICES || seen.has(t.title)) return; seen.add(t.title); out.push({ artist: clip(t.artist, 40), title: clip(t.title, 80), cover: t.cover || "", n }); };
+    for (const a of artists) { const t = head.find((x) => x.artist === a.name); if (t) push(t, a.n | 0); }
+    for (const t of head) push(t, 0);
+    return out;
+  }
+  for (const a of artists) {
     const rep = (a.rep && a.rep.title) ? a.rep : tracks.find((t) => t.artist === a.name);
     if (rep && rep.title) out.push({ artist: clip(a.name, 40), title: clip(rep.title, 80), cover: rep.cover || "", n: a.n | 0 });
   }

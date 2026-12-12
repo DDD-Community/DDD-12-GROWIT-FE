@@ -30,7 +30,7 @@ async function redoCount() {
   return big && big.length === p.n ? 0 : p.n;
 }
 
-export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile, onSaved } = {}) {
+export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile, onSaved, isReady } = {}) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
   // 말하는 쪽은 내 캐릭터가 아니라 AI 그로롱(초록 얼굴)이에요. 배경 없이 얼굴만
@@ -41,6 +41,10 @@ export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile
   const log = h("div", { class: "aic-log", role: "log", "aria-live": "polite" });
   const input = h("input", { class: "input aic-input", type: "text", maxlength: "300", placeholder: "그로롱 AI에게 말하기", "aria-label": "그로롱 AI에게 보낼 말", autocomplete: "off", enterkeyhint: "send" });
   const sendBtn = h("button", { class: "aic-send", type: "submit", "aria-label": "보내기" }, icon.up(20));
+  // 필수(음악 · 사진 · 5개 문답)를 다 모았으면 입력창 위에 「Recap 만들기」를 늘 띄워요. 데이터를 더 안 불러와도 바로 만들 수 있게
+  const makeBtn = h("button", { type: "button", class: "btn lg primary block aic-make", hidden: true, onclick: () => { hit("ai_chat_make"); if (onRecap) onRecap(); } }, "🎬 Recap 만들기");
+  const ready = () => !!(isReady && isReady()) && !(state && state.redo); // 영상용 사진이 빠졌으면(redo) 아직 못 만들어요
+  const paintMake = () => { const on = ready(); if (on && makeBtn.hidden) hit("ai_chat_make_show"); makeBtn.hidden = !on; };
   const form = h("form", { class: "aic-form", onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (!t || busy) return; input.value = ""; hit("ai_chat_text"); say({ text: t }, t); } }, input, sendBtn);
 
   input.addEventListener("paste", (e) => {
@@ -64,7 +68,9 @@ export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile
   // 추천 답변: 대화 안에 세로로 쌓는 알약 버튼(앞에 동그란 아이콘 — 앱 이모지가 있으면 그것, 없으면 화살표).
   // lead 가 true 면 첫 버튼(가장 권하는 것)을 채운 색으로. 그만두는 버튼(quiet)은 아래 작은 글자 줄로 따로 둬요
   const EMOJI = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*\uFE0F?)\s*/u;
-  const chipRow = (chips, lead) => {
+  const chipRow = (chips0, lead) => {
+    const chips = ready() ? chips0.filter((c) => c.value !== "recap") : chips0; // 아래 「Recap 만들기」가 떠 있으면 같은 버튼을 또 두지 않아요
+    if (!chips.length) return;
     const go = (c) => { hit("ai_chat_chip"); if (c.value === "clip") return pasteClip(); say({ chip: c.value }, c.label); };
     const btn = (c, i) => {
       const m = c.label.match(EMOJI), text = m ? c.label.slice(m[0].length) : c.label;
@@ -111,6 +117,7 @@ export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile
     if (firstSave) { await wait(380); bot("🐣 첫 데이터를 넣었어요! 홈에 가면 알에서 깨어난 내 그로롱을 만날 수 있어요."); r = { ...r, chips: [{ label: "🏠 내 그로롱 만나러 가기", value: "home" }, ...r.chips] }; }
     if (r.prompt) { await wait(260); promptCard(r.prompt); input.placeholder = "내 AI의 답을 여기에 붙여 넣어요"; } else input.placeholder = state.step === "link" ? "리캡 링크를 여기에 붙여 넣어요" : "그로롱 AI에게 말하기";
     if (r.card) { await wait(260); card(r.card); }
+    paintMake();
     if (r.chips.length) chipRow(r.chips, !!r.save);
     setTimeout(bottom, 360); // 카드·버튼이 다 나온 뒤 한 번 더 맨 아래로
     busy = false; form.classList.remove("is-busy");
@@ -141,7 +148,7 @@ export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile
     h("header", { class: "aic-top" },
       h("button", { type: "button", class: "icon-btn", "aria-label": "뒤로", onclick: () => onBack && onBack() }, icon.back(20)),
       h("h2", { class: "aic-title" }, "그로롱 AI 데이터 모으기")),
-    log, form,
+    log, makeBtn, form,
     h("p", { class: "field-desc aic-foot" }, "그로롱 AI의 말은 대본이에요. 실제 AI는 아직 연결하지 않았어요."));
   hit("ai_chat_open");
   const pickKey = new URLSearchParams(location.search).get("pick"); // 불러오기 창에서 왔으면 그 데이터부터 시작해요

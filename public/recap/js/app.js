@@ -22,11 +22,13 @@ import { cleanSaju, pairMatch, isNoble, sajuLabel } from "./saju-match.js";
 import { reelsJob, onReels, recapUnseen, watchReels } from "./reels-notify.js";
 import { confetti } from "./confetti.js";
 import { countdownCard, waitCard, startCountdown, revealPopup, revealSeen, markRevealSeen, cheerAllUp } from "./room-reveal.js";
-import { videoFields, stagePercent } from "./video-input.js";
+import { videoFields, stagePercent, hasSongs } from "./video-input.js";
 import { drawGrorong } from "./grorong.js";
 import { mountXmasRoom } from "./xmas-room.js";
 import { sweepOldVideos } from "./video-owner.js";
 import { initBgm, bgmOn, setBgm, bgmScene } from "./bgm.js";
+import { inviteDataUrl, inviteBlob } from "./invite-card.js";
+import { shareBlob } from "./snap.js";
 
 const $app = document.getElementById("app");
 const $cta = document.getElementById("cta");
@@ -124,7 +126,9 @@ function onboarding(step = "tutorial", invite = null) {
     track("tutorial_open");
     // 이미 동의했으면(시작 화면에서 동의함) 튜토리얼이 끝나면 바로 다음 단계로, 아니면(초대 링크로 옴) 마지막 장 위로 약관 동의 바텀시트
     const next = () => { lsSet(STARTED, "1"); if (invite) joinScreen(invite.id); else onboarding("link"); };
+    const again = !invite && new URLSearchParams(location.search).get("again") === "1"; // My › 「처음부터 다시 보기」로 왔으면 건너뛰기는 바로 홈으로(초대 링크 화면 없이)
     $app.replaceChildren(tutorialView({ invite, onDone: () => (hasConsent() ? next() : termsSheet({ onAgree: () => { track("terms_agree"); next(); } })),
+      onSkip: again ? () => { lsSet(STARTED, "1"); track("replay_skip"); go("/"); } : undefined,
       onBack: () => (invite ? go("/?tab=rooms") : start()) }));
   } else {
     $app.replaceChildren(linkView({
@@ -359,7 +363,7 @@ function mySettingRows(onChange) {
       h("span", { class: "grow" }, h("b", {}, "배경 음악"), h("small", {}, "앱을 쓰는 동안 겨울 음악을 작게 깔아요. Recap을 볼 땐 잠깐 쉬어요."),
         h("button", { type: "button", class: "bgm-credit", onclick: () => { track("my_music_credit"); musicCreditSheet(); } }, "음악 출처")),
       h("label", { class: "switch" }, h("input", { type: "checkbox", role: "switch", "aria-label": "배경 음악", checked: bgmOn() ? true : null, onchange: (e) => { setBgm(e.target.checked); track(e.target.checked ? "bgm_on" : "bgm_off"); } }), h("i", { "aria-hidden": "true" }))),
-    h("a", { class: "setting-row", href: "/recap/connections/index.html" }, h("b", {}, "Google 데이터 연동")),
+    location.pathname.startsWith("/recap/") && h("a", { class: "setting-row", href: "/recap/connections/index.html" }, h("b", {}, "Google 데이터 연동")), // 그로잇 FE에만 있는 화면
     window.ReactNativeWebView
       ? h("a", { class: "setting-row", href: "/home/?view=growit" }, h("b", {}, "그로잇 홈"))
       : h("a", { class: "setting-row", href: "/login/" }, h("b", {}, "그로잇 로그인")),
@@ -579,6 +583,7 @@ function aiChatPage() {
     look: myLook(),
     onBack: () => go(aiBack || "/"), onHome: () => go(aiBack || "/"),
     onRecap: () => openRecap(), // 나의 Recap 보기: 다 모였으면 릴스로, 아니면 안내 팝업
+    isReady: () => recapReady() && hasSongs((dataItem("music") || {}).meta?.link), // 필수 셋(음악 · 사진 · 5개 문답)을 다 모았는지
     // 방 미션(AI에게 물어본 것)에서 왔으면, 그 데이터를 모으는 대로 방 카드로 돌아가 답을 채워요
     onSaved: aiBack ? (key) => { if (key !== "ai") return; toast("답을 모았어요. 방으로 돌아가 카드에 넣을게요"); setTimeout(() => { if (location.search.includes("ai=1")) go(aiBack); }, 1400); } : undefined,
     onFile: (key, done) => dataSheet(key, { onSaved: done, inChat: true }),
@@ -656,7 +661,7 @@ function openRecap() {
     // 사진은 있는데 영상용 큰 사진이 없으면(예전 버전에서 한 장이 너무 커서 빠졌어요) 한 번 더 골라 달라고 해요
     { key: "photo", label: !miss.includes("photos") && miss.includes("big") ? "사진첩 한 번 더 불러오기" : "사진첩 불러오기", sub: !miss.includes("photos") && miss.includes("big") ? "영상용 사진이 저장되지 않았어요" : "사진 3장 이상", ok: !miss.includes("photos") && !miss.includes("big") },
     // 음악은 선택: 안 골라도 기본 음악으로 만들어요. 막대 · n/2 는 꼭 필요한 것만 세요
-    { key: "music", label: "유튜브·스포티파이 기록 불러오기", ok: !!((dataItem("music") || {}).meta?.link?.url), opt: true },
+    { key: "music", label: "유튜브·스포티파이 기록 불러오기", ok: hasSongs((dataItem("music") || {}).meta?.link), opt: true },
   ];
   const need = items.filter((x) => !x.opt);
   const done = need.filter((x) => x.ok).length;
@@ -829,6 +834,7 @@ function home() {
   // 크리스마스 편지: 오늘 편지에 아직 답장을 안 쓴 방이 있으면, 처음 한 번은 바텀시트로 도착을 알리고 그 뒤로는 종 알림에만 둬요.
   // 읽기를 누르면 홈 위에 딤을 깔고 편지를 바로 펼쳐요(어느 방 편지인지 위에 적고, 그 자리에서 답장)
   const letters = [];
+  const replies = []; // 친구가 편지에 답장을 썼어요(최근 3일, 이름만 · 내용은 안 보여요): 종 알림 + 처음 한 번 바텀시트
   const dropNote = (x) => { const k = notes.findIndex((n) => n.letter === x); if (k >= 0) notes.splice(k, 1); };
   const openLetters = (from, first) => { // first: 알림에서 누른 편지부터 보여요
     if (!letters.length) return;
@@ -860,10 +866,17 @@ function home() {
       letters.push(x);
       notes.push({ id, letter: x, ico: h("img", { class: "notice-env", src: "/recap/img/letter/envelope-icon.png", alt: "" }), text: `${name}에서 새로운 편지가 도착했어요`, open: () => openLetters("notice", x) });
     }
+    for (const L of (v.rq && v.rq.list) || []) { // 친구가 쓴 답장: 편지(질문)마다 알림 한 줄
+      const who = (L.from || []).filter((f) => f.at && Date.now() - Date.parse(f.at) < REPLY_DAYS * 864e5).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+      if (!who.length) continue;
+      const r = { id, i: L.i, q: L.q, name, open: !!v.rq.open, who: who.map((f) => f.name), keys: who.map((f) => `${id}:${L.i}:${f.id}`) };
+      replies.push(r);
+      notes.push({ id, href: `/r/${id}?letter=${L.i}`, ico: "✍️", text: `${whoLine(r.who)} ${name} 편지에 답장을 썼어요` });
+    }
     if (notes.length) { bell.querySelector(".bell-dot").hidden = false; bell.setAttribute("aria-label", `알림 ${notes.length}개`); }
   }).catch(() => { /* 사라진 방은 회고 방 탭에서 알려 줘요 */ }));
   // 방을 다 불러온 뒤, 아직 알리지 않은 편지가 있으면 바텀시트로 한 번 알려요(Recap 공개 팝업처럼 다른 창이 떠 있으면 다음에)
-  if (!egg) Promise.allSettled(loads).then(() => setTimeout(() => letterArrived(letters, () => openLetters("arrive")), 900));
+  if (!egg) Promise.allSettled(loads).then(() => setTimeout(() => { letterArrived(letters, () => openLetters("arrive")); friendReplied(replies); }, 900));
   // 알 단계면 홈에 들어올 때 "연말 결산 문답" 팝업이 떠요. 데이터가 이미 있으면 홈을 열 때 알이 깨져요
   if (egg && filledCount()) setTimeout(hatch, 700);
   else if (egg) setTimeout(eggPopup, 500);
@@ -934,6 +947,31 @@ function letterArrived(letters, onRead) {
     h("h2", { class: "lt-arrive-title" }, "크리스마스 편지가", h("br"), "도착했어요"),
     h("p", { class: "lt-arrive-sub" }, `${from}에서 그로롱이 보낸 편지예요.`),
     h("button", { type: "button", class: "btn lg primary block", onclick: () => { s.close(true); onRead(); } }, "편지 확인하기")));
+}
+/* 친구 답장 바텀시트: 친구가 편지에 답장을 쓰면, 앱에 들어왔을 때 처음 한 번만 알려요(내용은 안 보여요. 다시 보려면 종 알림에서)
+   편지 도착 시트 · Recap 공개 팝업이 떠 있으면 이번엔 건너뛰고 다음에 들어올 때 보여요 */
+const REPLY_SEEN = "growit-room-reply-seen-v1", REPLY_DAYS = 3;
+const whoLine = (names) => (names.length > 1 ? `${names[0]}님 외 ${names.length - 1}명이` : `${names[0]}님이`);
+function friendReplied(replies) {
+  if (!document.querySelector("main.me-home") || document.querySelector(".sheet-back, .rv-back, .lt-pop-back, .lt-page")) return;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(REPLY_SEEN) || "[]"); } catch { /* 처음 */ }
+  const fresh = replies.filter((r) => r.keys.some((k) => !seen.includes(k)));
+  if (!fresh.length) return;
+  try { localStorage.setItem(REPLY_SEEN, JSON.stringify([...seen, ...fresh.flatMap((r) => r.keys)].slice(-120))); } catch { /* 저장이 막혀도 시트는 보여요 */ }
+  track("home_reply_sheet");
+  const names = [...new Set(fresh.flatMap((r) => r.who))];
+  const rooms = [...new Set(fresh.map((r) => r.name))];
+  const top = fresh[0];
+  // 구성: 봉투 그림 → 두 줄 제목(누가) → 어느 방 · 어떤 편지인지 한 줄 → 버튼 하나. 시트 머리(제목 · X)는 숨겨요(편지 도착 시트와 같은 모양)
+  const s = sheet({ title: "친구가 편지에 답장을 썼어요" });
+  s.el.classList.add("lt-arrive-sheet");
+  s.body.append(h("div", { class: "lt-arrive" },
+    h("span", { class: "lt-arrive-env", "aria-hidden": "true" }, h("img", { src: "/recap/img/letter/envelope-growit.png", alt: "" }), h("img", { class: "lt-arrive-stamp", src: "/recap/img/letter/grorong-stamp.png", alt: "" }), h("span", { class: "lt-arrive-sign" }, "Growit")),
+    h("h2", { class: "lt-arrive-title" }, whoLine(names), h("br"), "편지에 답장을 썼어요"),
+    h("p", { class: "lt-arrive-sub" }, fresh.length > 1 ? `${rooms.length > 1 ? `${rooms[0]} 외 ${rooms.length - 1}곳` : rooms[0]}의 편지` : `${top.name} · ${top.q}`,
+      fresh.some((r) => !r.open) ? [h("br"), "내용은 Recap이 공개되는 날 같이 열어 봐요."] : null),
+    h("button", { type: "button", class: "btn lg primary block", onclick: () => { s.close(true); track("home_reply_go"); go(`/r/${top.id}?letter=${top.i}`); } }, "편지 보러 가기")));
 }
 function noticeSheet(notes) {
   const s = sheet({ title: "알림" });
@@ -1156,7 +1194,7 @@ function linkSheet() {
   const s = sheet({ title: "초대 링크로 들어가기", sub: "친구에게 받은 링크를 붙여 넣어 주세요." });
   let val = "";
   const err = h("p", { class: "form-error", role: "alert", hidden: true });
-  const input = h("input", { class: "input", id: "l-link", placeholder: "예: https://…/recap/index.html?room=AbCd1234", autocomplete: "off", autocapitalize: "off", spellcheck: "false", oninput: (e) => { val = e.target.value; } });
+  const input = h("input", { class: "input", id: "l-link", placeholder: "예: https://…" + recapUrl("/r/AbCd1234"), autocomplete: "off", autocapitalize: "off", spellcheck: "false", oninput: (e) => { val = e.target.value; } });
   s.body.append(h("form", { class: "stack", onsubmit: (e) => {
     e.preventDefault();
     const id = roomIdFromInvite(val);
@@ -1893,14 +1931,22 @@ async function enterTown() {
 /* ---------- 초대 ---------- */
 function inviteSheet(first) {
   const url = inviteUrl(view.room.id);
+  const info = { name: view.room.name, host: (view.members.find((m) => m.host) || {}).name || "", meetAt: view.room.meetAt };
+  const pic = h("img", { class: "invite-pic", alt: "친구에게 보낼 초대장", hidden: true });
   const s = sheet({ title: first ? "방이 만들어졌어요" : "친구 초대하기", sub: "링크를 단톡방에 보내면 별명만 적고 바로 들어와요." });
   const text = `${view.room.name}에서 올해를 같이 돌아보자! 카드 10장에 답하면 모임 날 서로의 엔딩 크레딧을 볼 수 있어.`;
   s.body.append(
+    pic,
     h("div", { class: "link-box" }, h("span", {}, url)),
     h("div", { class: "cta-row" },
       h("button", { class: "btn lg secondary", onclick: async () => { if (await copy(url)) { toast("링크를 복사했어요"); track("invite_copy"); } } }, icon.copy(18), "링크 복사"),
       navigator.share ? h("button", { class: "btn lg primary", onclick: async () => { try { await navigator.share({ title: view.room.name, text, url }); track("invite_copy"); } catch { /* 닫음 */ } } }, icon.share(18), "보내기") : null),
+    h("button", { class: "btn ghost block invite-save", type: "button", onclick: async () => {
+      try { const r = await shareBlob(await inviteBlob(info), "growit-invite.jpg", view.room.name); track("invite_img_save"); if (r === "saved") toast("초대장을 저장했어요"); } catch (e) { toast(e.message || "초대장을 만들지 못했어요"); }
+    } }, "초대장 이미지 저장"),
     h("p", { class: "muted" }, "한 방에 12명까지 들어올 수 있어요. 카톡 안에서 열리면 사진 올리기가 막힐 수 있어서, 오른쪽 위 메뉴에서 '다른 브라우저로 열기'를 권해요."));
+  // 초대장 그림은 이 폰에서 그려요. 링크 미리보기용으로 서버에 올리는 건 BE 에 길이 생기면 넣어요(원본 growit-recap #54)
+  inviteDataUrl(info).then((img) => { pic.src = img; pic.hidden = false; }).catch(() => { /* 못 그려도 링크는 그대로 보낼 수 있어요 */ });
 }
 
 /* ---------- 카드 하나 ---------- */

@@ -6,7 +6,7 @@
 import { h, sheet, track } from "./dom.js";
 import { api } from "./api.js";
 import { mySaju } from "./qna.js";
-import { roomMatch, sajuToShare, sajuLabel, isNoble, NOBLE_NOTE } from "./saju-match.js";
+import { roomMatch, sajuToShare, isNoble, NOBLE_NOTE } from "./saju-match.js";
 import { helpPair } from "./help-match.js";
 import { charSrc } from "./story.js";
 
@@ -34,9 +34,9 @@ export function sajuSection(v, { refresh, goSaju } = {}) {
   const R = roomMatch(v.members);
   const nameOf = (p) => (p.id === v.me.id ? `${p.name}(나)` : p.name);
 
-  // 생일을 아직 안 넣었으면 넣으러 가는 버튼만, 넣었으면 내 사주 한 줄(방에는 일간과 띠만 올라가요)
+  // 생일을 아직 안 넣었으면 넣으러 가는 버튼만. 넣었으면 따로 한 줄을 두지 않아요(12/11: 「내 사주: …」 줄 뺌)
   const mineCard = shared
-    ? h("p", { class: "muted small sj-me-line" }, `내 사주: ${sajuLabel(shared)} · 방에는 일간과 띠만 올라가요`)
+    ? null
     : h("div", { class: "surface pad sj-mine" },
       h("p", {}, h("b", {}, "생일을 넣으면 방 친구들과 궁합을 볼 수 있어요.")),
       h("p", { class: "muted small" }, "생일은 이 기기에만 남고, 방에는 일간과 띠만 올라가요."),

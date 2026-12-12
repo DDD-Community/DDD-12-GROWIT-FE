@@ -86,7 +86,20 @@ export function reelsView(o) {
   const qline = (id) => { const qa = QNA.find((q) => q.id === id); return qa ? answerLine(qa, qnaState().answers.find((a) => a.id === id)) : ""; };
   let next = "";
   let refreshed = false; // 링크 다시 읽기는 화면당 한 번만
-  o.nextFromRooms().then((t) => { next = t || ""; if (!gone() && !ls.get(JOB)) draw(); }).catch(() => {});
+  let remaking = !!o.fresh; // 「다시 만들기」로 왔어요: 고치는 화면에서 음악(BGM 곡 · 리캡 링크)도 다시 고를 수 있어요
+  // 늦게 온 값(방 답 · 링크 다시 읽기)으로 다시 그릴 때, 사진 한 줄을 쓰는 중이면 다 쓰고 칸을 떠날 때까지 미뤄요
+  // (다시 그리면 입력칸이 새로 만들어져서, 쓰던 칸과 키보드가 사라져요)
+  let redrawWait = false;
+  const typing = () => !!(document.activeElement && document.activeElement.matches && document.activeElement.matches(".rl-note, .rl-lb-note"));
+  function redrawSoon() {
+    if (gone() || ls.get(JOB)) return;
+    if (!typing()) return draw();
+    if (redrawWait) return;
+    redrawWait = true;
+    const later = () => setTimeout(() => { if (typing()) return; document.removeEventListener("focusout", later); redrawWait = false; if (!gone() && !ls.get(JOB)) draw(); }, 0);
+    document.addEventListener("focusout", later);
+  }
+  o.nextFromRooms().then((t) => { next = t || ""; redrawSoon(); }).catch(() => {});
 
   // ---------- ① 준비 화면 ----------
   function draw() {
@@ -108,7 +121,7 @@ export function reelsView(o) {
         const cur = dataItem("music");
         if (!cur || !cur.meta || !cur.meta.link || cur.meta.link.url !== link.url) return;
         saveItem("music", { ...cur, meta: { ...cur.meta, link: { ...cur.meta.link, artists } } });
-        if (!ls.get(JOB)) draw();
+        redrawSoon();
       }).catch(() => {});
     }
     const f = videoFields({ photoItem, musicItem, word: qline("word"), goal: qline("goal"), next, name: o.name, notes, answers: qnaAnswers(), bgm });
@@ -123,7 +136,8 @@ export function reelsView(o) {
 
     const inputs = photos.map((p, i) => h("input", { class: "input rl-note", type: "text", maxlength: STORY_MAX, value: notes[i] || "", placeholder: photoLine(p) || "이 사진의 한 줄 (선택)", "aria-label": `${i + 1}번째 사진 한 줄` }));
     const saveNotes = () => ls.set(NOTES, { bigId, notes: inputs.map((x) => x.value.trim()) });
-    inputs.forEach((x) => x.addEventListener("change", saveNotes));
+    // 글자를 칠 때마다 저장해요(change 만 들으면, 칸을 떠나기 전에 화면이 다시 그려질 때 쓴 글이 사라져요)
+    inputs.forEach((x) => { x.addEventListener("input", saveNotes); x.addEventListener("change", saveNotes); });
 
     // 사진 빼기 · 더하기(최대 MAX_PHOTOS장). 쓴 한 줄도 같은 자리에 맞춰 옮겨요. 사진첩 원본은 그대로예요
     let busy = false;
@@ -149,20 +163,37 @@ export function reelsView(o) {
     const addRow = h("div", { class: "rl-add-row" }, addBtn, picker);
 
     // 사진 크게 보기: 처음엔 작은 사진, 영상용 큰 사진을 꺼내 오면 바꿔 끼워요. ← → · Esc · 바깥 누르기
+    //   아래 칸에 바로 그 사진의 한 줄을 적어요(목록의 칸과 같은 값이에요). 엔터를 누르면 다음 사진으로 넘어가요
     let bigs = null;
     function viewPhoto(start) {
       let i = start;
       const img = h("img", { class: "rl-lb-img", alt: "" });
-      const cap = h("p", { class: "rl-lb-cap" });
+      const when = h("small", { class: "rl-lb-when" });
+      const note = h("input", { class: "input rl-lb-note", type: "text", maxlength: STORY_MAX, enterkeyhint: "next", placeholder: "이 사진의 한 줄을 남겨 주세요 (선택)", autocomplete: "off" });
+      note.addEventListener("input", () => { inputs[i].value = note.value; saveNotes(); });
+      note.addEventListener("change", saveNotes);
+      note.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); saveNotes(); if (photos.length > 1 && i < photos.length - 1) go(1); else note.blur(); } });
+      const cap = h("div", { class: "rl-lb-cap" }, when, note);
       const count = h("span", { class: "rl-lb-count" });
       const show = () => {
         img.src = (bigs && bigs[i]) || photos[i].src;
-        cap.textContent = [inputs[i].value.trim(), photoLine(photos[i])].filter(Boolean).join(" · ");
+        when.textContent = photoLine(photos[i]) || "";
+        when.hidden = !when.textContent;
+        note.value = inputs[i].value;
+        note.setAttribute("aria-label", `${i + 1}번째 사진 한 줄`);
         count.textContent = `${i + 1} / ${photos.length}`;
       };
       const go = (d) => { i = (i + d + photos.length) % photos.length; show(); };
-      const close = () => { box.remove(); document.removeEventListener("keydown", onKey); opener && opener.focus(); };
-      const onKey = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1); };
+      // 키보드가 올라오면 칸이 가려지지 않게, 보이는 화면 높이에 맞춰 줄여요
+      const vv = window.visualViewport;
+      const fit = () => { const kb = !!vv && vv.scale < 1.05 && document.documentElement.clientHeight - vv.height > 120; box.style.top = kb ? `${vv.offsetTop}px` : ""; box.style.height = kb ? `${vv.height}px` : ""; box.style.bottom = kb ? "auto" : ""; };
+      vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit);
+      const close = () => { saveNotes(); box.remove(); document.removeEventListener("keydown", onKey); vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); opener && opener.focus(); };
+      const onKey = (e) => {
+        if (e.key === "Escape") return close();
+        if (e.target === note) return; // 글을 쓰는 중엔 ← → 가 글자 사이를 움직여요
+        if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1);
+      };
       const opener = document.activeElement;
       const many = photos.length > 1;
       const box = h("div", { class: "rl-lb", role: "dialog", "aria-modal": "true", "aria-label": "사진 크게 보기", onclick: (e) => { if (e.target === box) close(); } },
@@ -215,6 +246,17 @@ export function reelsView(o) {
       h("span", { class: "switch" }, showBox, h("i", { "aria-hidden": "true" })));
     const make = h("button", { type: "button", class: "btn lg primary block", disabled: !f.ready, onclick: () => confirmPop() }, ...makeLabel());
 
+    // 다시 만들 때만: 영상에 깔 곡 고르기(리캡 링크에서 많이 들은 가수의 대표곡) · 다른 리캡 링크 불러오기
+    const musicSec = remaking && link && (link.url || link.shot) ? h("section", { class: "section rl-music" },
+      h("h2", { class: "section-title" }, "영상에 깔 음악"),
+      h("p", { class: "field-desc" }, choices.length ? "리캡 링크에서 올해 많이 들은 가수의 곡이에요. 하나를 골라 주세요." : "곡 정보를 아직 못 읽었어요. 리캡 링크를 다시 불러와 주세요."),
+      choices.length ? h("div", { class: "rl-bgm", role: "radiogroup", "aria-label": "영상에 깔 음악" }, choices.map((c) => h("label", { class: "rl-bgm-row" },
+        h("input", { type: "radio", name: "rl-bgm", checked: bgm && c.title === bgm.title && c.artist === bgm.artist ? true : null,
+          onchange: () => { bgm = c; ls.set(BGM, { title: c.title, artist: c.artist }); track("reels_bgm_pick"); } }),
+        c.cover ? h("img", { class: "rl-bgm-cover", src: c.cover, alt: "" }) : h("span", { class: "rl-bgm-cover", "aria-hidden": "true" }, "🎵"),
+        h("span", { class: "grow" }, h("b", {}, c.title), h("small", {}, c.artist))))) : null,
+      h("button", { type: "button", class: "btn secondary block rl-music-re", onclick: () => { saveNotes(); o.openData("music", () => draw()); } }, "다른 리캡 링크 불러오기")) : null;
+
     const photoOk = !f.missing.includes("photos") && !f.missing.includes("big");
     // 방에서 왔으면: 이 방에 올릴 Recap이에요. 다른 방에 올리려고 만든 Recap이 있으면 새로 만들지 않고 그대로 올릴 수도 있어요
     const prev = ls.get(JOB);
@@ -241,6 +283,7 @@ export function reelsView(o) {
           inputs[i],
           h("button", { type: "button", class: "icon-btn rl-del", "aria-label": `${i + 1}번째 사진 빼기`, onclick: () => edit({ remove: i }) }, icon.close(16))))),
         addRow) : null,
+      musicSec,
       // 생일(5개 질문 ⑤)을 아직 안 넣었으면: 넣으면 Recap 마지막에 2027 운세가 나와요
       mySaju() || !o.openSaju ? null : h("button", { type: "button", class: "rl-saju surface", onclick: () => { saveNotes(); o.openSaju(); } },
         h("span", { class: "rl-saju-ico", "aria-hidden": "true" }, "🔮"),
@@ -398,7 +441,7 @@ export function reelsView(o) {
     track("reels_fail");
     fill(h("div", { class: "surface home-empty" }, h("b", {}, "영상을 만들지 못했어요"), h("p", { class: "muted" }, msg),
       h("p", { class: "muted small" }, "오늘 만들 수 있는 횟수는 그대로예요. 다시 만들 때 하나 줄어요."),
-      h("button", { class: "btn primary", onclick: () => draw() }, "다시 만들기")));
+      h("button", { class: "btn primary", onclick: () => { remaking = true; draw(); } }, "다시 만들기")));
   }
 
   // ---------- ③ 보기 ----------
@@ -435,7 +478,7 @@ export function reelsView(o) {
           h("p", rv(500, "rl-dn-note"), song ? `🎵 ${song}${st.music.bgm === "failed" ? " (곡을 못 받아 기본 음악)" : ""} · 소리를 켜고 봐 주세요` : "소리를 켜고 봐 주세요"),
           h("p", rv(560, "rl-dn-note small"), "BGM이 원곡이라 영상은 방 친구들끼리만 봐 주세요."),
           // 다시 만들기: 사진 · 한 줄을 고쳐 새로 만들어요(하루 횟수가 하나 줄어요)
-          h("button", { ...rv(620, "rl-dn-remake"), type: "button", onclick: () => { track("reels_remake"); draw(); scrollTo(0, 0); } }, "다시 만들기"))));
+          h("button", { ...rv(620, "rl-dn-remake"), type: "button", onclick: () => { track("reels_remake"); remaking = true; draw(); scrollTo(0, 0); } }, "다시 만들기"))));
     houseBackdrop(done, { alt: "눈 오는 밤, 따뜻한 창 안에서 차를 마시며 트리를 보는 그로롱", delay: 600 });
     fill(done);
   }
