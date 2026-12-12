@@ -87,7 +87,19 @@ export function reelsView(o) {
   let next = "";
   let refreshed = false; // 링크 다시 읽기는 화면당 한 번만
   let remaking = !!o.fresh; // 「다시 만들기」로 왔어요: 고치는 화면에서 음악(BGM 곡 · 리캡 링크)도 다시 고를 수 있어요
-  o.nextFromRooms().then((t) => { next = t || ""; if (!gone() && !ls.get(JOB)) draw(); }).catch(() => {});
+  // 늦게 온 값(방 답 · 링크 다시 읽기)으로 다시 그릴 때, 사진 한 줄을 쓰는 중이면 다 쓰고 칸을 떠날 때까지 미뤄요
+  // (다시 그리면 입력칸이 새로 만들어져서, 쓰던 칸과 키보드가 사라져요)
+  let redrawWait = false;
+  const typing = () => !!(document.activeElement && document.activeElement.matches && document.activeElement.matches(".rl-note, .rl-lb-note"));
+  function redrawSoon() {
+    if (gone() || ls.get(JOB)) return;
+    if (!typing()) return draw();
+    if (redrawWait) return;
+    redrawWait = true;
+    const later = () => setTimeout(() => { if (typing()) return; document.removeEventListener("focusout", later); redrawWait = false; if (!gone() && !ls.get(JOB)) draw(); }, 0);
+    document.addEventListener("focusout", later);
+  }
+  o.nextFromRooms().then((t) => { next = t || ""; redrawSoon(); }).catch(() => {});
 
   // ---------- ① 준비 화면 ----------
   function draw() {
@@ -109,7 +121,7 @@ export function reelsView(o) {
         const cur = dataItem("music");
         if (!cur || !cur.meta || !cur.meta.link || cur.meta.link.url !== link.url) return;
         saveItem("music", { ...cur, meta: { ...cur.meta, link: { ...cur.meta.link, artists } } });
-        if (!ls.get(JOB)) draw();
+        redrawSoon();
       }).catch(() => {});
     }
     const f = videoFields({ photoItem, musicItem, word: qline("word"), goal: qline("goal"), next, name: o.name, notes, answers: qnaAnswers(), bgm });
@@ -124,7 +136,8 @@ export function reelsView(o) {
 
     const inputs = photos.map((p, i) => h("input", { class: "input rl-note", type: "text", maxlength: STORY_MAX, value: notes[i] || "", placeholder: photoLine(p) || "이 사진의 한 줄 (선택)", "aria-label": `${i + 1}번째 사진 한 줄` }));
     const saveNotes = () => ls.set(NOTES, { bigId, notes: inputs.map((x) => x.value.trim()) });
-    inputs.forEach((x) => x.addEventListener("change", saveNotes));
+    // 글자를 칠 때마다 저장해요(change 만 들으면, 칸을 떠나기 전에 화면이 다시 그려질 때 쓴 글이 사라져요)
+    inputs.forEach((x) => { x.addEventListener("input", saveNotes); x.addEventListener("change", saveNotes); });
 
     // 사진 빼기 · 더하기(최대 MAX_PHOTOS장). 쓴 한 줄도 같은 자리에 맞춰 옮겨요. 사진첩 원본은 그대로예요
     let busy = false;
@@ -157,7 +170,7 @@ export function reelsView(o) {
       const img = h("img", { class: "rl-lb-img", alt: "" });
       const when = h("small", { class: "rl-lb-when" });
       const note = h("input", { class: "input rl-lb-note", type: "text", maxlength: STORY_MAX, enterkeyhint: "next", placeholder: "이 사진의 한 줄을 남겨 주세요 (선택)", autocomplete: "off" });
-      note.addEventListener("input", () => { inputs[i].value = note.value; });
+      note.addEventListener("input", () => { inputs[i].value = note.value; saveNotes(); });
       note.addEventListener("change", saveNotes);
       note.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); saveNotes(); if (photos.length > 1 && i < photos.length - 1) go(1); else note.blur(); } });
       const cap = h("div", { class: "rl-lb-cap" }, when, note);
