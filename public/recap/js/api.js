@@ -1,45 +1,87 @@
 import { recapFetch, roomIdFromInvite } from "./growit-host.js";
+import { deleteRoomHistory, loadRoomHistory, putRoomHistory, roomHistory } from "./room-history.js";
 // 서버 호출과 이 기기에 남기는 방 열쇠.
-// 방마다 { memberId, key, name, roomName } 를 localStorage 에 둬요. 키를 잃으면 같은 기기에서만 다시 들어올 수 있어요.
+// 방마다 { memberId, key, name, roomName } 를 이 브라우저에 저장해요.
 const STORE = "growit-room-v1";
+const SEAT_PREFIX = "seat:";
 const INVITE_PREFIX = "growit-room-invite-v1:";
 
-function readAll() { try { return JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch { return {}; } }
-export const myRooms = () => readAll();
-export const seat = (roomId) => readAll()[roomId] || null;
+function localRooms() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORE) || "{}");
+    return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+  } catch { return {}; }
+}
+const seatTime = (record) => record?.savedAt || record?.at || 0;
+const hasSeat = (record) => Boolean(record?.memberId && record.key);
+export function myRooms() {
+  const rooms = localRooms();
+  for (const [key, record] of roomHistory) {
+    if (!key.startsWith(SEAT_PREFIX) || !hasSeat(record)) continue;
+    const id = key.slice(SEAT_PREFIX.length);
+    if (!hasSeat(rooms[id]) || seatTime(record) >= seatTime(rooms[id])) rooms[id] = record;
+  }
+  return rooms;
+}
+export const seat = (roomId) => myRooms()[roomId] || null;
 // v.at을 주면 그 시각을 그대로 써요(별명만 바꿀 때 방 목록 순서가 안 바뀌게)
-export function saveSeat(roomId, v) {
-  const all = readAll();
-  all[roomId] = { ...(all[roomId] || {}), ...v, at: v.at || Date.now() };
+export async function saveSeat(roomId, v) {
+  const all = myRooms();
+  const now = Date.now();
+  const record = { ...all[roomId], ...v, at: v.at || now, savedAt: now };
+  all[roomId] = record;
+  const backup = putRoomHistory(SEAT_PREFIX + roomId, record);
+  const inviteKey = INVITE_PREFIX + roomId;
   try {
     localStorage.setItem(STORE, JSON.stringify(all));
-    if (all[roomId].memberId && all[roomId].key) localStorage.removeItem(INVITE_PREFIX + roomId);
-  } catch { /* 저장할 수 없는 상태에서는 기존 초대를 유지해요 */ }
+    if (hasSeat(record)) localStorage.removeItem(inviteKey);
+  } catch { /* 같은 기록은 IndexedDB에도 보관해요 */ }
+  const cleanup = hasSeat(record) && roomHistory.has(inviteKey) ? deleteRoomHistory(inviteKey) : null;
+  await Promise.all([backup, cleanup]);
+}
+
+function localInvites() {
+  try {
+    return Object.keys(localStorage).filter((key) => key.startsWith(INVITE_PREFIX)).flatMap((key) => {
+      try { return [[key, JSON.parse(localStorage.getItem(key))]]; }
+      catch { return []; }
+    });
+  } catch { return []; }
 }
 
 export function invitedRooms() {
   const rooms = myRooms();
-  try {
-    return Object.keys(localStorage).flatMap((key) => {
-      if (!key.startsWith(INVITE_PREFIX)) return [];
-      const id = key.slice(INVITE_PREFIX.length);
-      if (roomIdFromInvite(id) !== id || (rooms[id]?.memberId && rooms[id].key)) return [];
-      try {
-        const invite = JSON.parse(localStorage.getItem(key));
-        return typeof invite?.name === "string" && Number.isFinite(invite.openedAt)
-          ? [{ id, name: invite.name, openedAt: invite.openedAt }] : [];
-      } catch { return []; }
-    }).sort((a, b) => b.openedAt - a.openedAt);
-  } catch { return []; }
+  const invites = new Map(localInvites());
+  for (const [key, record] of roomHistory) {
+    if (key.startsWith(INVITE_PREFIX) && record?.openedAt >= (invites.get(key)?.openedAt || 0)) invites.set(key, record);
+  }
+  return Array.from(invites).flatMap(([key, invite]) => {
+    const id = key.slice(INVITE_PREFIX.length);
+    return roomIdFromInvite(id) === id && !hasSeat(rooms[id]) && typeof invite?.name === "string" && Number.isFinite(invite.openedAt)
+      ? [{ id, name: invite.name, openedAt: invite.openedAt }] : [];
+  }).sort((a, b) => b.openedAt - a.openedAt);
+}
+
+export async function restoreRoomHistory() {
+  await loadRoomHistory();
+  for (const [id, record] of Object.entries(myRooms())) {
+    const key = SEAT_PREFIX + id;
+    if (hasSeat(record) && (!roomHistory.has(key) || seatTime(record) > seatTime(roomHistory.get(key)))) putRoomHistory(key, record);
+  }
+  for (const { id, name, openedAt } of invitedRooms()) {
+    const key = INVITE_PREFIX + id;
+    if (openedAt > (roomHistory.get(key)?.openedAt || 0)) putRoomHistory(key, { name, openedAt });
+  }
 }
 
 export async function openRoomInvite(id) {
   const { preview } = await api({ id });
-  const saved = seat(id);
-  if (preview?.id === id && typeof preview.name === "string" && !(saved?.memberId && saved.key)) {
-    try {
-      localStorage.setItem(INVITE_PREFIX + id, JSON.stringify({ name: preview.name, openedAt: Date.now() }));
-    } catch { /* 저장할 수 없어도 초대는 열 수 있어요 */ }
+  if (preview?.id === id && typeof preview.name === "string" && !hasSeat(seat(id))) {
+    const key = INVITE_PREFIX + id;
+    const record = { name: preview.name, openedAt: Date.now() };
+    const backup = putRoomHistory(key, record);
+    try { localStorage.setItem(key, JSON.stringify(record)); } catch { /* IndexedDB에서 복원해요 */ }
+    await backup;
   }
   return preview;
 }
