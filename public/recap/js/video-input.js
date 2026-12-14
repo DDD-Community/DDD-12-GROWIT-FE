@@ -153,6 +153,6 @@ export const WAIT_DOWN_MS = 10 * 60e3;
 export const WAIT_LONG_MS = 90 * 60e3;
 export function waitGiveUp({ startedAt, lastOk, now = Date.now() }) {
   if (now - startedAt > WAIT_LONG_MS) return { why: "long", text: "90분이 지나도 완성되지 않았어요. 그사이 영상 서버가 다시 켜졌을 수 있어요. 새로 만들어 주세요." };
-  if (lastOk != null && now - lastOk > WAIT_DOWN_MS) return { why: "down", text: "영상 서버(준석님 PC)에 10분 넘게 연결되지 않아요. 서버가 다시 켜지면 새로 만들어 주세요." };
+  if (lastOk != null && now - lastOk > WAIT_DOWN_MS) return { why: "down", text: "영상 서버에 10분 넘게 연결되지 않아요. 잠시 뒤 새로 만들어 주세요." };
   return null;
 }
