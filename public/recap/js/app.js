@@ -43,6 +43,7 @@ let artDemo = null; // 답 그림 실험 미리보기(?artdemo=1): 공개된 편
 let poll = null;
 let aiReturnCard = -1; // AI 그로롱과 답하고 돌아온 카드: 열면 모은 답을 바로 채워요
 let openSheet = null;  // 열려 있는 카드 시트 (다시 그릴 때 닫지 않으려고)
+let openField = null;  // 열려 있는 방 설정 창의 「Recap 지금 열기」 칸: 방 정보가 바뀌면 이 칸만 새로 그려요(입력 중인 다른 칸은 그대로)
 let profilePending = false; // 홈 캐릭터를 눌러 「내 정보」를 여는 중(여러 번 눌러도 한 번만)
 let roomTap = null;    // 방 화면의 입체 방을 누르면 열 것(파티 방 시트). 무대는 다시 쓰니까 늘 최신 방 정보로 열게 따로 둬요
 let roomStage = null;  // 방 화면의 캐릭터 무대 (새로 고쳐도 캐릭터 자리가 유지되게)
@@ -1053,7 +1054,7 @@ function settingsSheet() {
   const v = view, now = Date.parse(v.now), rv = v.recapReveal;
   const opened = v.cards.filter((c) => c.open).length;
   const f = { cadence: v.room.cadence, meetAt: toLocalInput(v.room.meetAt) };
-  const s = sheet({ title: "방 설정", sub: "방장만 바꿀 수 있어요. 바꾸면 방 사람들 화면에도 바로 반영돼요." });
+  const s = sheet({ title: "방 설정", sub: "방장만 바꿀 수 있어요. 바꾸면 방 사람들 화면에도 바로 반영돼요.", onClose: () => { openField = null; } });
   const cadNote = h("p", { class: "field-desc" }, CAD_NOTE[f.cadence]);
   const cad = h("div", { class: "tabs", role: "tablist", "aria-label": "질문 주기" },
     [["day", "하루에 한 장"], ["3h", "3시간마다"], ["all", "한 번에 모두"]].map(([k, label]) => h("button", {
@@ -1086,8 +1087,14 @@ function settingsSheet() {
     h("div", { class: "field" }, h("label", { for: "s-meet" }, QNA_HIDDEN ? "Recap 공개 시간 " : "모임 시간 ", h("span", { class: "muted" }, "(선택)")), meet,
       h("p", { class: "field-desc" }, QNA_HIDDEN ? "이 시간이 되면 방 친구들이 올린 Recap이 한꺼번에 열려요. 그 전에는 각자 자기 것만 볼 수 있어요." : "모임 시간이 되면 모두의 엔딩 크레딧과 파티 방이 열려요.", " ", MEET_RULE),
       v.room.meetAt ? h("button", { type: "button", class: "btn ghost sm", onclick: () => { f.meetAt = ""; meet.value = ""; } }, QNA_HIDDEN ? "공개 시간 지우기" : "모임 시간 지우기") : null),
-    err, save,
-    rv && !rv.open ? recapOpenField(v, rv, () => s.close()) : null].filter(Boolean));
+    err, save, openFieldOf(v, () => s.close())].filter(Boolean));
+}
+// 설정 창을 연 뒤에 내 Recap이 올라가도(자동 업로드) 「지금 모두 공개」가 꺼진 채 남지 않게, refresh 가 이 칸을 다시 그려요
+function openFieldOf(v, close) {
+  const rv = v.recapReveal;
+  const el = rv && !rv.open ? recapOpenField(v, rv, close) : null;
+  openField = el && { el, close };
+  return el;
 }
 
 /* ---------- 방 만들기: 풀 페이지, 한 단계에 하나씩 (방 이름 → 내 별명 → 카드 주기 → 모임 날짜) ---------- */
@@ -2246,6 +2253,7 @@ async function refresh() {
       const y = scrollY;
       drawRoom(); scrollTo(0, y);
       if (openSheet && !openSheet.editing) fillCard();
+      if (openField && openField.el.isConnected) { const old = openField.el, next = openFieldOf(view, openField.close); next ? old.replaceWith(next) : old.remove(); }
     }
   } catch { /* 다음에 다시 */ }
 }
