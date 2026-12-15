@@ -311,7 +311,7 @@ function render(st) {
         : [myArt(v.me.id, mine.text, st.fresh), mine.reply ? replyCard(meName, mine.reply, st.fresh) : null]);
   }
 
-  page.replaceChildren(top, days,
+  page.replaceChildren(...[top, days].filter(Boolean), // 편지가 한 통뿐이면 날짜 줄(days)이 없어요. null 을 그대로 넣으면 글자 "null" 이 찍혀요
     h("main", { class: "lt-body" },
       ask, body, friends(v, x, !!mine)));
   if (v.rq.open) revealOnScroll(page);

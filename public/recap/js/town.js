@@ -14,6 +14,8 @@ import { api } from "./api.js";
 import { textSprite, box, ball, cyl, cone, at, group, mat, MEMBER_COLORS } from "./party.js";
 import { ROOM_ACTS, ITEM_ACT, ACT_INFO, roomActs, actLine, luckyHex } from "./town-acts.js";
 import { makeGrorong3d } from "./grorong3d.js"; // 사람 · 집주인은 실제 그로롱 그림으로 세워요
+import { fetchRecap } from "./room-recap.js"; // 친구 집 주크박스: 그 친구 Recap 영상에 깐 곡 전체를 이 방을 거쳐 받아요
+import { bgmHold } from "./bgm.js";
 import * as C from "./town-clay.js"; // 점토 · 펠트 느낌 둥근 소품(집 · 광장 · 소품)
 const CC = C.COLORS, GOLD_L = C.GOLD;
 // 집 색: 방 사람 색을 크림빛으로 부드럽게(k 가 클수록 크림에 가까워요)
@@ -548,7 +550,9 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
   const joy = h("div", { class: "pt-joy", "aria-hidden": "true" }, h("i", {}));
   // 리액션 줄: 친구 가까이(2.8 안)에 가면 그 친구에게 보내는 리액션 5종이 올라와요
   const rxHead = h("p", { class: "tw-rx-head" });
-  const actBar = h("div", { class: "pt-acts tw-acts", role: "group", "aria-label": "친구에게 리액션", hidden: true }, rxHead, ACTS.map(([k, label]) => h("button", { type: "button", onclick: () => doAct(k) }, h("img", { class: "tw-act-ico", src: `/recap/img/town-acts/${k}.png`, alt: "", "aria-hidden": "true" }), label)));
+  // 혼자일 때도 리액션 4개(안녕 · 춤 · 폭죽 · 하트)는 늘 떠 있어요. 친구 · 집주인 곁에서는 5개(짠 포함)가 그 사람에게 가요
+  const SOLO_ACTS = ["wave", "dance", "pop", "heart"];
+  const actBar = h("div", { class: "pt-acts tw-acts", role: "group", "aria-label": "리액션", hidden: true }, rxHead, ACTS.map(([k, label]) => h("button", { type: "button", "data-act": k, onclick: () => doAct(k) }, h("img", { class: "tw-act-ico", src: `/recap/img/town-acts/${k}.png`, alt: "", "aria-hidden": "true" }), label)));
   const near = h("div", { class: "tw-near", hidden: true, role: "status" });
   const inBar = h("div", { class: "pt-acts tw-acts tw-in-acts", role: "group", "aria-label": "집 안 행동", hidden: true });
   const say = h("div", { class: "tw-say", role: "status", hidden: true });
@@ -606,12 +610,13 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
     inside = { p, o, room };
     mine.g.position.set(o.x, 0, o.z + 2.4); mine.g.rotation.y = Math.PI; goal = null; keys.clear();
     yaw = 0; dist = 9; first = true; nearId = "";
-    paintInBar(p); actBar.hidden = true; inBar.hidden = false; stage.classList.add("in-on"); stage.classList.remove("rx-on");
+    buddy = null; paintInBar(p); actBar.hidden = true; inBar.hidden = false; stage.classList.add("in-on"); stage.classList.remove("rx-on");
     track("town_house_in"); toast(`${p.hs.name}${isMe(p.hs) ? "(나)" : ""}의 집에 들어왔어요 · 초록 버튼은 이 집에서만 할 수 있어요`);
     sync(true);
   }
   function exitHouse() {
     if (!inside) return;
+    stopSong();
     const p = inside.p;
     blink();
     inside.room.g.visible = false; inside = null; pending = null;
@@ -647,23 +652,52 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
   }
   function doAct(k) {
     pending = null; if (mine.act === "sit") mine.act = "";
-    const b = buddy && avatars.has(buddy.id) ? buddy : null;
+    const b = buddy && (buddy.host || avatars.has(buddy.id)) ? buddy : null;
     if (b) mine.g.rotation.y = Math.atan2(b.g.position.x - mine.g.position.x, b.g.position.z - mine.g.position.z); // 친구 쪽을 보고
-    mine.to = b ? b.id : ""; mine.actAt = Date.now(); play(mine, k, b); track(b ? "town_react" : "town_action"); sync();
+    mine.to = b && !b.host ? b.id : ""; mine.actAt = Date.now(); play(mine, k, b); track(b ? (b.host ? "town_react_host" : "town_react") : "town_action"); sync();
+    if (b && b.host) { clearTimeout(hostTimer); hostTimer = setTimeout(() => { if (buddy === b) hostRxOff(); }, 4000); } // 몇 번 더 보낼 수 있게, 4초 쉬면 집 안 행동 줄로 돌아가요
   }
   /* ---------- 서로 리액션: 가까운 친구 찾기 · 아이콘이 날아가 친구 머리 위에서 터져요 ---------- */
   let buddy = null;
+  function paintActBar() { // buddy 가 있으면 그 사람에게(5개), 없으면 혼자 하는 리액션(4개)
+    const solo = !buddy;
+    actBar.classList.toggle("solo", solo);
+    for (const b of actBar.querySelectorAll("button[data-act]")) b.hidden = solo && !SOLO_ACTS.includes(b.dataset.act);
+    rxHead.hidden = solo;
+    if (buddy) rxHead.replaceChildren(h("b", {}, buddy.host ? `집주인 ${buddy.name}` : buddy.name), "에게 리액션 보내기",
+      buddy.host ? h("button", { type: "button", class: "tw-rx-x", "aria-label": "리액션 닫기", onclick: () => hostRxOff() }, icon.close(14)) : null);
+    actBar.setAttribute("aria-label", buddy ? `${buddy.name}에게 리액션` : "리액션");
+  }
+  // 집 안에서 집주인 그로롱을 누르면: 집 안 행동 줄 대신 집주인에게 보내는 리액션 줄이 올라와요(보내거나 ✕ 를 누르면 돌아가요)
+  function hostRx(hs) {
+    if (!inside || !inside.room.host.visible) return false;
+    const host = inside.room.host, pos = new THREE.Vector3();
+    host.getWorldPosition(pos);
+    buddy = { id: `host:${hs.id}`, name: hs.name, host: true, g: { position: pos }, room: inside.room };
+    paintActBar(); actBar.hidden = false; inBar.hidden = true; stage.classList.add("rx-on");
+    inside.room.fx.host = 1.2; // 눌리면 두 팔을 번쩍
+    track("town_host_tap");
+    return true;
+  }
+  let hostTimer = 0;
+  function hostRxOff() {
+    clearTimeout(hostTimer);
+    if (!buddy || !buddy.host) return;
+    buddy = null; actBar.hidden = true; stage.classList.remove("rx-on");
+    if (inside) inBar.hidden = false;
+  }
+  const HOST_RX = { wave: "안녕! 와 줘서 고마워", cheers: "짠! 올해도 수고했어", dance: "나도 같이 출래!", pop: "와아, 축하 고마워!", heart: "나도 하트 뿅!" };
   function updateBuddy() {
+    if (inside) return; // 집 안: 집주인 리액션 줄은 hostRx 가 열고 닫아요
     let best = null, bd = Infinity;
-    if (!inside) for (const a of avatars.values()) {
+    for (const a of avatars.values()) {
       if (a === mine || (a.space || "") !== "") continue;
       const d = Math.hypot(a.g.position.x - mine.g.position.x, a.g.position.z - mine.g.position.z);
       if (d < (a === buddy ? 3.4 : 2.8) && d < bd) { bd = d; best = a; } // 한 번 잡은 친구는 조금 멀어져도 유지(줄이 깜빡이지 않게)
     }
-    if (best === buddy) return;
+    if (best === buddy && !actBar.hidden) return;
     buddy = best;
-    actBar.hidden = !buddy; stage.classList.toggle("rx-on", !!buddy);
-    if (buddy) { rxHead.replaceChildren(h("b", {}, buddy.name), "에게 리액션 보내기"); }
+    paintActBar(); actBar.hidden = false; stage.classList.add("rx-on");
   }
   const flyers = [];
   function launch(from, to, act) { // from 머리 위에서 to 머리 위로 포물선을 그리며 날아가요
@@ -678,6 +712,7 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
       for (let k = 0; k < 6; k++) { const ang = (k / 6) * Math.PI * 2, m = iconSprite(f.act, 0.22, true); m.position.set(p.x, 3.0, p.z); scene.add(m); bits.push({ m, life: 0.9, fade: 0.5, float: true, vx: Math.cos(ang) * 1.3, vy: 0.5 + Math.sin(ang) * 0.9, vz: Math.sin(ang) * 1.3, drag: 2.5 }); }
     }
     f.to.hopT = 0; // 받은 친구가 폴짝
+    if (f.to.host && inside && inside.room === f.to.room) { inside.room.fx.host = 2.6; hostSays(inside.room, HOST_RX[f.act] || "고마워!"); } // 집주인은 두 팔 번쩍 + 한마디
     if (f.to === mine) rxToast(f.from.name, f.act);
   }
   const RX_WORD = { wave: "인사를", cheers: "건배를", dance: "춤을", pop: "축하 폭죽을", heart: "하트를" };
@@ -699,8 +734,53 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
   }
   const spotOf = (act) => { if (!inside) return null; const S = inside.room.spots, k = Object.keys(ITEM_ACT).find((x) => ITEM_ACT[x] === act); return S[k || act] || null; };
   const worldOf = (sp) => ({ x: inside.o.x + sp.x, z: inside.o.z + sp.z });
+  // 주크박스: 「음악 틀기」를 누르면 그 집 주인의 Recap 영상에 깐 곡(전체)을 받아 틀어요. 누른 사람에게만 들려요
+  //   · 다시 누르거나 집을 나가면 꺼져요. 트는 동안 마을 배경 음악은 쉬어요
+  //   · 아이폰은 터치 직후가 아니면 소리를 막아서, 누른 순간 빈 소리로 먼저 열어 두고(unlock) 곡을 받으면 같은 플레이어로 틀어요
+  let jukebox = null; // { id, audio, url, release, alive }
+  const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+  function stopSong() {
+    const j = jukebox; if (!j) return;
+    jukebox = null; j.alive = false;
+    if (j.audio) { j.audio.pause(); j.audio.removeAttribute("src"); j.audio.load(); }
+    if (j.url) URL.revokeObjectURL(j.url);
+    if (j.release) j.release();
+  }
+  function unlockSong(hs) { // 터치한 그 순간에 불러요
+    if (jukebox && jukebox.id === hs.id) { stopSong(); toast("노래를 껐어요"); track("town_song_stop"); return false; }
+    stopSong();
+    const audio = new Audio(SILENT);
+    audio.play().catch(() => {});
+    jukebox = { id: hs.id, audio, alive: true };
+    return true;
+  }
+  async function playSong(hs) {
+    const j = jukebox; if (!j || j.id !== hs.id || j.url) return;
+    const name = `${hs.name}님의 노래`;
+    toast(`${name}를 불러오는 중이에요…`);
+    try {
+      const blob = await fetchRecap(roomId, hs.id, () => {}, () => j.alive && !closed, "bgm");
+      if (!j.alive) return;
+      if (blob.size < 10000) throw new Error("곡 파일이 없어요");
+      j.url = URL.createObjectURL(blob);
+      j.release = bgmHold();
+      j.audio.src = j.url; j.audio.volume = 0.8;
+      j.audio.onended = () => { if (jukebox === j) stopSong(); };
+      await j.audio.play();
+      if (jukebox !== j) return;
+      r_musicFx();
+      toast(`♪ ${hs.song || name}`); track("town_song_play");
+    } catch (e) {
+      if (jukebox !== j) return;
+      stopSong();
+      track("town_song_fail");
+      toast(e && e.name === "NotAllowedError" ? "소리를 틀지 못했어요. 「음악 틀기」를 한 번 더 눌러 주세요" : "이 집 노래는 아직 들을 수 없어요. 영상에 곡이 깔린 Recap만 틀 수 있어요", 3200);
+    }
+  }
+  function r_musicFx() { if (inside) inside.room.fx.music = Math.max(inside.room.fx.music, 4.5); }
   function doInAct(act) {
     if (!inside) return;
+    if (act === "music" && inside.p.hs.song && !unlockSong(inside.p.hs)) return;
     const sp = spotOf(act), p = mine.g.position;
     if (act === "greet" && !inside.room.host.visible) return toast("집주인이 지금 이 방에 있어요. 직접 인사해 보세요!");
     if (sp) { const w = worldOf(sp); if (Math.hypot(w.x - p.x, w.z - p.z) > 0.6) { goal = w; pending = act; keys.clear(); return; } }
@@ -710,6 +790,7 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
     const sp = spotOf(act);
     if (sp) { mine.g.rotation.y = sp.ry; if (sp.seat) { const w = worldOf(sp.seat); mine.g.position.set(w.x, 0, w.z); } }
     mine.actAt = Date.now(); play(mine, act); track("town_room_act"); sync(true);
+    if (act === "music" && inside && jukebox && jukebox.id === inside.p.hs.id) playSong(inside.p.hs);
   }
   function clearHeld(a) { if (a.held) { a.g.remove(a.held); a.held = null; } }
   function bubbleOn(g, text, y = 2.85) { const b = textSprite(text, { size: 46, bg: "rgba(255,255,255,.96)", color: "#09090b", scale: 1.0 }); b.position.y = y; g.add(b); return b; }
@@ -756,7 +837,7 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
     const P = (t, cls = "answer-text") => h("p", { class: cls }, t);
     switch (kind) {
       case "board": return [P(hs.title ? `올해의 나: ${hs.title}` : "올해 한 줄", "muted"), P(hs.yearLine || "나의 2026")];
-      case "music": return [hs.song ? P(`영상에 깐 곡 · ${hs.song}`) : null, hs.artists.length ? P(`많이 들은 가수 · ${hs.artists.join(", ")}`) : null, hs.musicLine ? P(hs.musicLine, "muted") : null, P("노래는 틀지 않고 제목만 보여 줘요.", "muted small")];
+      case "music": return [hs.song ? P(`영상에 깐 곡 · ${hs.song}`) : null, hs.artists.length ? P(`많이 들은 가수 · ${hs.artists.join(", ")}`) : null, hs.musicLine ? P(hs.musicLine, "muted") : null, hs.song ? P("「음악 틀기」를 누르면 이 곡을 들을 수 있어요. 나한테만 들려요.", "muted small") : null];
       case "months": return [h("ol", { class: "tw-months" }, hs.months.map((m) => h("li", {}, h("b", {}, `${m.month}월`), h("span", {}, m.text || "사진 한 장"))))];
       case "praise": return [P(hs.praise.title, "tw-big"), P(hs.praise.text)];
       case "exp": return [P(hs.exp.category, "tw-big"), P(hs.exp.text)];
@@ -774,7 +855,7 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
     if (kind === "exit") return exitHouse();
     if (kind === "watch") return watch(hs);
     if (inside) { // 방 안에서 소품 · 가구를 누르면 그걸로 행동해요(내용은 아래 카드의 「자세히」)
-      if (kind === "host") return isMe(hs) ? watch(hs) : doInAct("greet");
+      if (kind === "host") return isMe(hs) ? watch(hs) : hostRx(hs) || doInAct("greet");
       const act = kind === "sofa" ? "sit" : kind === "fireplace" ? "fire" : ITEM_ACT[kind];
       if (act) return doInAct(act);
     }
@@ -1116,7 +1197,7 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
       const A = f.from.g.position, B = f.to.g.position;
       f.m.position.set(A.x + (B.x - A.x) * e, 3.05 + (3.0 - 3.05) * e + Math.sin(u * Math.PI) * 1.1, A.z + (B.z - A.z) * e);
       f.m.material.rotation = Math.sin(u * Math.PI * 2) * 0.4; f.m.scale.setScalar(0.55 + Math.sin(u * Math.PI) * 0.25);
-      if (u >= 1 || !avatars.has(f.to.id) && f.to !== mine) { scene.remove(f.m); f.m.material.dispose(); flyers.splice(k, 1); if (u >= 1) landed(f); }
+      if (u >= 1 || !avatars.has(f.to.id) && f.to !== mine && !f.to.host) { scene.remove(f.m); f.m.material.dispose(); flyers.splice(k, 1); if (u >= 1) landed(f); }
     }
     updateBuddy();
     // 마을의 작은 움직임
@@ -1168,6 +1249,7 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
   function setLite(v) { lite = v; sun.castShadow = !v; renderer.setPixelRatio(v ? 1 : Math.min(devicePixelRatio || 1, 2)); resize(); }
   function close() {
     if (closed) return; closed = true;
+    stopSong();
     clearInterval(timer); cancelAnimationFrame(raf);
     document.removeEventListener("keydown", onKeyDown); document.removeEventListener("keyup", onKeyUp); document.removeEventListener("visibilitychange", onVis);
     removeEventListener("resize", resize);

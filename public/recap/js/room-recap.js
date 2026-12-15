@@ -99,7 +99,7 @@ export async function openRecapsNow(roomId, { force = false } = {}) {
 
 // 친구가 올린 영상을 3.5MB 조각으로 받아 이어 붙여요(/api/video 와 같은 방식)
 const seatHeaders = (roomId) => { const s = seat(roomId); return s ? { "X-Member": s.memberId, "X-Key": s.key } : {}; };
-async function fetchRecap(roomId, member, onPart, isAlive, file = "") {
+export async function fetchRecap(roomId, member, onPart, isAlive, file = "") {
   const headers = seatHeaders(roomId);
   const parts = [];
   let total = null, got = 0;
