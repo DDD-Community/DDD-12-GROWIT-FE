@@ -84,11 +84,24 @@ export function sheet({ title, sub, onClose, wide = false } = {}) {
   setTimeout(() => closeBtn.focus({ preventScroll: true }), 50);
   const onKey = (e) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
+  // 키보드가 올라오면(폰에서 글을 쓸 때) 시트를 보이는 화면 맨 아래(키보드 바로 위)에 붙이고,
+  // 그 아래 빈틈은 시트 색으로 덮어요. 안 그러면 iOS 에서 시트와 키보드 사이로 뒤 화면이 비쳐 보여요
+  const vv = window.visualViewport;
+  const fit = () => {
+    const kb = !!vv && vv.scale < 1.05 && document.documentElement.clientHeight - vv.height > 120; // 손가락으로 확대한 건 키보드로 치지 않아요
+    back.classList.toggle("kb", kb);
+    back.style.top = kb ? `${vv.offsetTop}px` : "";
+    back.style.height = kb ? `${vv.height}px` : "";
+    back.style.bottom = kb ? "auto" : "";
+    panel.style.boxShadow = kb ? `0 60vh 0 0 ${getComputedStyle(panel).backgroundColor}` : "";
+  };
+  vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit);
   let closed = false;
   function close(now = false) {
     if (closed) return; closed = true;
     if (openSheets.get(dupKey) === close) openSheets.delete(dupKey);
     document.removeEventListener("keydown", onKey);
+    vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit);
     back.classList.remove("open");
     const gone = () => { back.remove(); if (!document.querySelector(".sheet-back")) document.body.classList.remove("lock"); if (!now) prevFocus?.focus?.({ preventScroll: true }); };
     if (now === true) gone(); else setTimeout(gone, 220);

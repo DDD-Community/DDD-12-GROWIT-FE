@@ -130,7 +130,9 @@ function pushButton(v, onChange) {
           return toast({
             off: "알림 서버를 준비하는 중이에요. 공개되면 앱에 들어올 때 팝업으로 알려 드려요",
             denied: "브라우저 알림이 꺼져 있어요. 설정에서 켜 주세요. 앱에 들어오면 팝업으로도 알려 드려요",
-            unsupported: "이 브라우저는 알림을 받을 수 없어요. iPhone은 홈 화면에 추가하면 받을 수 있어요",
+            unsupported: window.ReactNativeWebView // 그로잇 앱 화면 안: 홈 화면에 추가해도 웹 푸시를 못 받아요
+              ? "앱 화면에서는 아직 공개 알림을 받을 수 없어요. 공개되면 방에 들어올 때 팝업으로 알려 드려요"
+              : "이 브라우저는 알림을 받을 수 없어요. iPhone은 홈 화면에 추가하면 받을 수 있어요",
           }[d.state] || "알림을 켜지 못했어요. 잠시 뒤 다시 해 주세요", 4200);
         }
         await api(null, { roomId: v.room.id, body: { action: "push_room", roomId: v.room.id, sub: d.sub } });

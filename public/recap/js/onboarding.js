@@ -98,12 +98,12 @@ const SLIDES = [
     body: "링크 하나로 친한 친구들이 모여요. 하루 한 통 그로롱 편지에 답하고, 모임 날 트리에 불이 켜지면 다 같이 Recap을 봐요.", art: roomArt },
 ];
 
-export function tutorialView({ onDone, onBack, invite }) {
+export function tutorialView({ onDone, onBack, invite, onSkip = onDone }) { // onSkip: 「건너뛰기」(기본은 끝까지 본 것과 같아요)
   let i = 0;
   const track = h("div", { class: "tut-track", "aria-live": "polite" });
   const dots = h("div", { class: "tut-dots", "aria-hidden": "true" });
   const next = h("button", { type: "button", class: "land-btn primary tut-next" });
-  const skip = h("button", { type: "button", class: "tut-skip", onclick: () => onDone() }, "건너뛰기");
+  const skip = h("button", { type: "button", class: "tut-skip", onclick: () => onSkip() }, "건너뛰기");
   const arts = SLIDES.map((s) => s.art());
   const slides = SLIDES.map((s, k) => h("section", { class: "tut-slide " + s.key, "aria-roledescription": "slide" },
     k === 0 && invite ? h("p", { class: "tut-invite" }, h("b", {}, `${invite.host}님`), `이 '${invite.name}'에 초대했어요`) : null,

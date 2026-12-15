@@ -4,38 +4,45 @@ import { recapFetch, recapUrl } from "./js/growit-host.js";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
-// 회고 방 Recap 공개 알림은 서버가 이 기기 주소의 해시로 글을 맡겨 둬요(lib/reveal.js). 있으면 그 글을, 없으면 recap 완성 글을 띄워요
-async function revealNote() {
+// 서버는 푸시마다 보낼 글을 이 기기 주소의 해시로 맡겨 둬요(Recap 공개 lib/reveal.js · recap 완성 api/push.js). 받아 가면 서버에서 지워요
+async function pendingNotes() {
   try {
     const sub = await self.registration.pushManager.getSubscription();
-    if (!sub) return null;
+    if (!sub) return [];
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sub.endpoint));
     const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
     const r = await recapFetch(`/api/push?note=${hex}`, { cache: "no-store" });
-    if (!r.ok) return null;
-    const { note } = await r.json();
-    return note && note.title ? note : null;
-  } catch { return null; }
+    if (!r.ok) return [];
+    const { notes, note } = await r.json();
+    return (Array.isArray(notes) ? notes : [note]).filter((n) => n && n.title);
+  } catch { return []; }
 }
+
+const show = (note) => self.registration.showNotification(note.title, {
+  body: note.body || "",
+  icon: "/recap/img/grorong/ai-face.png",
+  badge: "/recap/icon.svg",
+  tag: note.tag || "growit-reveal:" + (note.url || ""), // 공개 알림은 방마다 따로, 같은 방 알림은 덮어써서 두 번 안 쌓여요
+  data: { url: note.url && note.url.startsWith("/") ? note.url : "/", at: Date.now() },
+});
 
 self.addEventListener("push", (e) => {
   e.waitUntil((async () => {
-    const note = await revealNote();
-    if (note) {
-      return self.registration.showNotification(note.title, {
-        body: note.body || "",
-        icon: "/recap/img/grorong/ai-face.png",
-        badge: "/recap/icon.svg",
-        tag: "growit-reveal",
-        data: { url: note.url && note.url.startsWith("/") ? note.url : "/" },
-      });
+    const notes = await pendingNotes();
+    if (notes.length) return Promise.all(notes.map(show));
+    // 글이 없으면 30초 안에 먼저 온 푸시가 이 푸시 몫까지 받아 간 거예요 → 그 알림을 그대로 다시 보여요(조용히 덮어써요)
+    const recent = (await self.registration.getNotifications()).filter((n) => (n.tag || "").startsWith("growit") && Date.now() - ((n.data && n.data.at) || 0) < 30e3);
+    if (recent.length) {
+      const n = recent[recent.length - 1];
+      return self.registration.showNotification(n.title, { body: n.body, icon: n.icon, badge: n.badge, tag: n.tag, data: n.data });
     }
-    return self.registration.showNotification("나의 recap이 완성됐어요 🎬", {
-      body: "그로롱이 대신 살아 본 내 1년 릴스를 확인해 보세요.",
+    // 글을 못 받아 왔어요(네트워크 등): 어떤 알림인지 모르니 틀린 말 대신 앱으로만 안내해요
+    return self.registration.showNotification("그로잇에 새 소식이 있어요", {
+      body: "눌러서 확인해 보세요.",
       icon: "/recap/img/grorong/ai-face.png",
       badge: "/recap/icon.svg",
-      tag: "growit-recap", // 앱이 열려 있을 때 띄운 알림과 겹치지 않게 같은 이름
-      data: { url: "/?reels=1" },
+      tag: "growit-news",
+      data: { url: "/" },
     });
   })());
 });

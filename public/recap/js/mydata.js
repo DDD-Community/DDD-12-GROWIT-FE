@@ -195,7 +195,7 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
       m.cover ? h("div", { class: "dr-song" }, h("span", { class: "cover-crop dr-cover" }, h("img", { src: m.cover, alt: "고른 곡의 앨범 표지", referrerpolicy: "no-referrer" })), h("p", {}, st.text)) : st.text ? h("p", {}, st.text) : h("p", { class: "muted" }, Array.isArray(m.photos) && m.photos.length ? `사진 ${m.photos.length}장` : "사진·캡처 1장"),
       m.talk ? talkCard(m.talk) : null,
       Array.isArray(m.photos) && m.photos.length ? photosCard(m) : null,
-      songs.length ? h("p", { class: "dr-top-label" }, "리캡 상위 곡 · 눌러서 다시 고를 수 있어요") : null,
+      songs.length ? h("p", { class: "dr-top-label" }, m.link.shot ? "캡처에서 읽은 곡 · 눌러서 다시 고를 수 있어요" : "리캡 상위 곡 · 눌러서 다시 고를 수 있어요") : null,
       songs.length ? h("ol", { class: "dr-top", role: "radiogroup", "aria-label": "올해의 노래 다시 고르기" }, songs.map((t) => {
         const on = st.text === songLine(t);
         return h("li", {}, h("button", { type: "button", class: "dr-pick" + (on ? " on" : ""), role: "radio", "aria-checked": on ? "true" : "false", onclick: () => pick(t) },
@@ -267,6 +267,7 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
         const taken = isPhoto ? await readExifDate(f) : null;
         st.photo = await shrinkPhoto(f, { side: 640, bytes: 240_000 });
         imageZone.show({ title: "다른 걸로 바꾸기", hint: f.name, img: st.photo });
+        if (isMusic) return readShot(f);
         if (isPhoto) {
           const y = taken && taken.getFullYear();
           note.hidden = false; note.className = "year-note" + (y && y !== YEAR ? " warn" : "");
@@ -292,6 +293,38 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
   let saveBtn = null;
   showResult();
   ready = true;
+
+  // 음악 캡처: 서버(/api/shot)가 AI 로 곡 제목 · 가수를 읽어 와요. 리캡 링크와 같은 모양(meta.link, url 대신 shot: true)으로 넣어서
+  //   아래 10곡 중 고르기 · 릴스 「영상에 깔 음악」 · 영상 BGM 이 링크 때와 똑같이 이어져요. 못 읽으면 캡처만 넣어 두는 원래 길로 남아요
+  let shotSeq = 0; // 캡처를 연달아 고르면 마지막 것만 반영해요(늦게 온 앞 응답이 덮어쓰지 않게)
+  async function readShot(f) {
+    const my = ++shotSeq;
+    const was = saveBtn.hidden;
+    note.hidden = false; note.className = "year-note"; note.textContent = "🎵 캡처에서 노래 제목을 읽는 중이에요…";
+    saveBtn.disabled = true;
+    let data;
+    try {
+      const image = await shrinkPhoto(f, { side: 1600, bytes: 1_400_000 });
+      data = await recapFetch("/api/shot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) }).then((r) => r.json());
+    } catch { data = { error: "캡처를 읽지 못했어요. 인터넷 연결을 확인해 주세요." }; }
+    if (my !== shotSeq) return;
+    saveBtn.disabled = false;
+    if (!data || data.error || !Array.isArray(data.tracks) || !data.tracks.length) {
+      track("data_shot_fail");
+      note.className = "year-note warn"; note.textContent = `${(data && data.error) || "캡처에서 곡을 찾지 못했어요."} 이 캡처를 그대로 넣어 둘 수도 있어요.`;
+      saveBtn.hidden = was; showResult(); return;
+    }
+    const tracks = data.tracks.slice(0, 10).map((t) => ({ title: String(t.title || "").slice(0, 80), artist: String(t.artist || "").slice(0, 40), cover: "" }));
+    st.text = songLine(tracks[0]);
+    st.meta = { via: "shot", link: { url: "", shot: true, title: String(data.title || "캡처에서 읽은 노래").slice(0, 80), total: tracks.length, tracks,
+      artists: (data.artists || []).slice(0, 5).map((a) => ({ name: String(a.name || "").slice(0, 40), n: Number(a.n) || 0 })) } };
+    if (!saveItem(key, { text: st.text, photo: st.photo, meta: st.meta })) return;
+    stored = true; track("data_shot"); toast(`캡처에서 ${tracks.length}곡을 읽었어요`); if (onSaved) onSaved(dataItem(key));
+    note.textContent = "잘못 읽은 곡이 있으면 다른 캡처로 다시 넣어 주세요.";
+    saveBtn.hidden = true;
+    const drop = s.body.querySelector(".data-drop"); if (drop) drop.hidden = false;
+    quiet = true; showResult(); quiet = false;
+  }
 
   // 음악: 유튜브 뮤직 리캡 링크 칸. 서버(/api/link)가 재생목록을 읽어 오면 1위 곡으로 바로 넣어 두고, 아래 10곡 중 다시 고를 수 있어요
   const isMusic = key === "music";
@@ -393,7 +426,7 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
       setTimeout(maybeAskAuto, 450);
     } }, isPhoto ? "저장하기" : cur ? "이걸로 바꾸기" : isMusic ? "캡처로 넣어 두기" : "넣어 두기"),
     (cur || isMusic) ? h("button", { class: "btn ghost block data-drop", type: "button", hidden: !cur, onclick: () => { dropItem(key); s.close(); toast("뺐어요. 새로 불러와 주세요"); if (onSaved) onSaved(null); setTimeout(() => dataSheet(key, { onSaved, inChat }), 260); } }, "이 데이터 빼기") : null,
-    h("p", { class: "muted data-privacy" }, isPhoto ? "사진과 위치는 이 폰에만 있어요. 위치는 폰 안에서 지역 이름으로만 바꿔요. 카드에 답으로 올릴 때만 그 방 사람들이 봐요." : "넣어 둔 데이터는 이 폰에만 있어요. 카드에 답으로 올릴 때만 그 방 사람들이 봐요.")].filter(Boolean)); // append 는 null 을 글자로 넣어요
+    h("p", { class: "muted data-privacy" }, isPhoto ? "사진과 위치는 이 폰에만 있어요. 위치는 폰 안에서 지역 이름으로만 바꿔요. 카드에 답으로 올릴 때만 그 방 사람들이 봐요." : isMusic ? "캡처는 곡 목록을 읽으려고 서버를 거쳐 AI(Anthropic)에 보내요. 캡처는 저장하지 않고, 읽은 곡 목록은 이 폰에만 있어요." : "넣어 둔 데이터는 이 폰에만 있어요. 카드에 답으로 올릴 때만 그 방 사람들이 봐요.")].filter(Boolean)); // append 는 null 을 글자로 넣어요
 }
 
 // 불러온 사진들: 작은 사진 목록 + 언제 · 몇 시쯤 · 어디서 (한 장만 고르지 않고, 고른 사진 전체가 내 데이터예요)

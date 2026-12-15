@@ -12,7 +12,7 @@
 //     prompt : { title, text }                                  내 AI에 보낼 질문 카드(복사·열기 버튼은 화면이 붙여요)
 //     save   : { key, text, meta }                              내 데이터에 저장할 것
 //     action : "aiFile" | "home" | { file: key } | null         화면이 대신 해 줄 일
-import { REELS_PER_DAY, MIN_PHOTOS } from "./video-input.js";
+import { REELS_PER_DAY, MIN_PHOTOS, hasSongs } from "./video-input.js";
 
 export const TOTAL = 7;
 // key 는 mydata.js SOURCES 와 같아요
@@ -139,7 +139,7 @@ export function photoState(item) {
   return { n, ok: n >= MIN_PHOTOS && !!m.bigId, big: !!(m && m.bigId) };
 }
 export function filledOf(items = {}) {
-  return Object.keys(items).filter((k) => TOPICS[k] && (k === "photo" ? photoState(items[k]).ok : k === "music" ? !!(items[k] && items[k].meta && items[k].meta.link && items[k].meta.link.url) : true));
+  return Object.keys(items).filter((k) => TOPICS[k] && (k === "photo" ? photoState(items[k]).ok : k === "music" ? hasSongs(items[k] && items[k].meta && items[k].meta.link) : true));
 }
 const reqChip = (k) => ({ label: REQ[k].label, sub: REQ[k].sub, value: `req:${k}` });
 const OPTIONAL = ORDER.filter((k) => !REQUIRED.includes(k));
@@ -198,7 +198,7 @@ export function greet(filled = [], { redo = 0 } = {}) {
       : "안녕하세요, 그로롱 AI예요! 먼저 두 가지만 모아 볼게요. 올해 사진, 그리고 다른 앱에서 만든 리캡 링크예요.";
     return out(state, { messages: [hello, "어떤 것부터 할까요?"], chips: pickChips(f) });
   }
-  return out(state, { messages: ["필수 데이터 2개를 다 모았어요!", ...RECAP_NOTE], chips: pickChips(f) });
+  return out(state, { messages: [RECAP_NOTE[1]], chips: pickChips(f) }); // 시작 화면엔 큰 제목 한 줄만(위에 회색 안내를 또 쓰면 같은 말이 두 번 보여요)
 }
 
 // 데이터를 고르면 먼저 "어떻게 불러올지"를 물어요(노션에서 정한 방식 순서 + 버튼으로 답하기)
