@@ -27,6 +27,7 @@ export function roomIdFromInvite(input) {
 
 export function recapPath() {
   const params = new URLSearchParams(location.search);
+  if (params.get("reels") === "1") return "/";
   const id = params.get("room");
   if (!roomIdPattern.test(id || "")) return "/";
   const view = params.get("roomView");

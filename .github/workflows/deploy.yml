@@ -34,6 +34,8 @@ jobs:
           cache: yarn
       - name: Install dependencies
         run: yarn install --frozen-lockfile
+      - name: Test Recap routing
+        run: yarn test:recap-route
       - name: Build static site
         env:
           RECAP_API_ORIGIN: ${{ github.ref_name == 'main' && vars.PROD_RECAP_API_ORIGIN || (github.ref_name == 'develop' && vars.DEV_RECAP_API_ORIGIN) || '' }}
