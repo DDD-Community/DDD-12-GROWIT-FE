@@ -9,7 +9,13 @@ const W = 150, H = 178; // 사진 칸 비율(74×88)과 같게, 3배로 그려�
 const SPR = { src: "/recap/img/grorong/grorong-3d.png", box: [122, 126, 519, 716], hand: [0.93, 0.52] };
 const waiters = new Set();
 const IMG = typeof Image === "function" ? new Image() : null;
-if (IMG) { IMG.onload = () => waiters.forEach((fn) => fn()); IMG.src = SPR.src; }
+if (IMG) IMG.onload = () => waiters.forEach((fn) => fn());
+let spriteLoad = null;
+/** 그로롱 그림은 장면을 처음 그릴 때 받아요(이 파일은 모든 화면에서 불러와요). 다 받으면(또는 실패하면) 풀려요 */
+export function spriteReady() {
+  if (!IMG) return Promise.resolve();
+  return (spriteLoad ||= new Promise((ok) => { IMG.addEventListener("load", ok, { once: true }); IMG.addEventListener("error", ok, { once: true }); IMG.src = SPR.src; }));
+}
 const BIG = 196; // 그로롱 키(그림 전체). 사진 칸(178)보다 커서 다리 쪽은 잘려요
 const sizeOf = (h) => { const [x0, y0, x1, y1] = SPR.box; return ((x1 - x0) / (y1 - y0)) * h; };
 /** 그로롱 크게: x 가운데 · top 더듬이 끝 높이 · tilt 기울기(도). 흔드는 손 자리를 돌려줘요 */
@@ -197,6 +203,7 @@ export function sceneCanvas(qi) {
   const dpr = 3, c = document.createElement("canvas");
   c.width = W * dpr; c.height = H * dpr;
   const g = c.getContext("2d");
+  spriteReady();
   const [bg, ink, scene] = SCENES[((qi % SCENES.length) + SCENES.length) % SCENES.length];
   const paint = () => { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); paper(g, bg); g.save(); scene(g); g.restore(); postmark(g, ink); };
   paint();

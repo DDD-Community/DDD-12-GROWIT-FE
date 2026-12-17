@@ -132,8 +132,12 @@ export function bgmChoices(link) {
 }
 // 고른 곡이 후보에 아직 있으면 그 곡, 아니면 첫 후보(가장 많이 들은 가수)
 export const pickBgm = (choices, saved) => (saved && choices.find((c) => c.title === saved.title && c.artist === saved.artist)) || choices[0] || null;
-// 대표곡을 모르는 가수가 있나요(예전에 불러온 링크) → 링크를 한 번 다시 읽으면 채워져요
-export const bgmNeedsRefresh = (link) => !!(link && link.url && Array.isArray(link.artists) && link.artists.some((a) => !a.rep));
+// 링크를 한 번 다시 읽어야 하나요(예전에 불러온 링크) → 다시 읽으면 채워져요
+//   · 대표곡을 모르는 가수가 있을 때
+//   · 곡 목록(tracks)이 없을 때: 대표곡(rep)만으로는 영상 서버가 읽는 앞 10곡 안에 있는지 몰라서, 밖의 곡을 고르면 첫 곡이 깔려요
+export const bgmNeedsRefresh = (link) => !!(link && link.url && (
+  (Array.isArray(link.artists) && link.artists.some((a) => !a.rep)) ||
+  !(Array.isArray(link.tracks) && link.tracks.some((t) => t && t.title))));
 
 // 서버 요청 한도(4.5MB) 안에 들어가는지: 사진 data URL 길이 합으로 봐요
 export const BODY_BUDGET = 4_200_000;

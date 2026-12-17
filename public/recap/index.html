@@ -16,16 +16,38 @@
   <meta property="og:title" content="그로잇 회고 방 · 올해를 같이 돌아보자">
   <meta property="og:description" content="카드 10장에 답하면 모임 날 서로의 엔딩 크레딧이 열려요. 가입 없이 별명만.">
   <link rel="icon" href="/recap/icon.svg" type="image/svg+xml">
+  <!-- 글꼴 파일은 CORS(익명) 연결로 따로 받아요. CSS 를 받는 동안 그 연결도 미리 열어 둬요 -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
+  <!-- Great Vibes 는 편지 · 초대장 몇 곳에서만 써요. 첫 화면을 막지 않게 뒤에서 받고, 글꼴 파일은 그 글자를 그릴 때만 받아요 -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/recap/css/growit-ds.css">
   <link rel="stylesheet" href="/recap/css/base.css">
   <link rel="stylesheet" href="/recap/css/room.css">
   <link rel="stylesheet" href="/recap/css/story.css">
+  <!-- 처음 온 사람(방 주소 · 쿼리 없음 · 시작 기록 없음)은 시작 화면 모듈을 미리 받아요. 틀려도 미리 받기만 어긋나고 화면은 그대로예요 -->
+  <script>try { if (!/\/r\//.test(location.pathname) && !location.search && !localStorage.getItem("growit-room-started-v1")) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "/recap/js/landing.js" })); } catch {}</script>
+  <script type="module" src="/recap/js/room-history.js"></script>
+  <!-- app.js 가 import 하는 모듈이 다시 import 하는(2단계 이상) 모듈은 늦게 발견돼요. 미리 받아 왕복을 줄여요. 목록은 test/first-paint.test.js 가 맞춰 봐요 -->
+  <link rel="modulepreload" href="/recap/js/ai-export.js">
+  <link rel="modulepreload" href="/recap/js/brands.js">
+  <link rel="modulepreload" href="/recap/js/help-match.js">
+  <link rel="modulepreload" href="/recap/js/kakao-parse.js">
+  <link rel="modulepreload" href="/recap/js/kakao.js">
+  <link rel="modulepreload" href="/recap/js/my-story.js">
+  <link rel="modulepreload" href="/recap/js/photo-store.js">
+  <link rel="modulepreload" href="/recap/js/photo-sum.js">
+  <link rel="modulepreload" href="/recap/js/room-mood.js">
+  <link rel="modulepreload" href="/recap/js/rq-scene.js">
+  <link rel="modulepreload" href="/recap/js/saju.js">
+  <link rel="modulepreload" href="/recap/js/story-data.js">
+  <link rel="modulepreload" href="/recap/js/story.js">
+  <link rel="modulepreload" href="/recap/js/zip.js">
+  <link rel="modulepreload" href="/recap/vendor/korean-lunar-calendar.js">
   <script type="module" src="/recap/js/app.js"></script>
 </head>
 <body>
-  <div id="app"></div>
+  <div id="app"><main class="boot"><div class="loading"><div class="spinner"></div>불러오는 중</div></main></div>
   <div id="cta" class="cta-bar" hidden></div>
   <noscript>이 페이지는 자바스크립트가 필요해요.</noscript>
 </body>

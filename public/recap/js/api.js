@@ -1,5 +1,5 @@
 import { recapFetch, roomIdFromInvite } from "./growit-host.js";
-import { deleteRoomHistory, loadRoomHistory, putRoomHistory, roomHistory } from "./room-history.js";
+import { deleteRoomHistory, firstLoad, putRoomHistory, roomHistory } from "./room-history.js";
 // 서버 호출과 이 기기에 남기는 방 열쇠.
 // 방마다 { memberId, key, name, roomName } 를 이 브라우저에 저장해요.
 const STORE = "growit-room-v1";
@@ -63,7 +63,7 @@ export function invitedRooms() {
 }
 
 export async function restoreRoomHistory() {
-  await loadRoomHistory();
+  await firstLoad;
   for (const [id, record] of Object.entries(myRooms())) {
     const key = SEAT_PREFIX + id;
     if (hasSeat(record) && (!roomHistory.has(key) || seatTime(record) > seatTime(roomHistory.get(key)))) putRoomHistory(key, record);
@@ -90,10 +90,16 @@ export async function api(params, { body, roomId } = {}) {
   const s = roomId ? seat(roomId) : null;
   const headers = { ...(body ? { "Content-Type": "application/json" } : {}), ...(s ? { "X-Member": s.memberId, "X-Key": s.key } : {}) };
   const qs = params ? "?" + new URLSearchParams(params) : "";
-  let r;
-  try { r = await recapFetch("/api/room" + qs, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" }); }
-  catch { throw new Error("인터넷 연결을 확인해 주세요."); }
-  const data = await r.json().catch(() => ({}));
+  // 읽기(GET)는 느린 망에서 무한정 기다리지 않게 15초에 끊어요. 보내기(POST)는 끊지 않아요: 서버가 이미 처리했는데 끊으면 방 · 자리가 두 번 생길 수 있어요
+  const ctl = !body && typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctl && setTimeout(() => ctl.abort(), 15000);
+  let r, data;
+  try {
+    r = await recapFetch("/api/room" + qs, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store", signal: ctl?.signal });
+    data = await r.json().catch((e) => { if (ctl?.signal.aborted) throw e; return {}; });
+  } catch {
+    throw new Error(ctl?.signal.aborted ? "응답이 너무 늦어요. 잠시 뒤 다시 해 주세요." : navigator.onLine === false ? "인터넷이 끊겼어요. 연결되면 다시 해 주세요." : "인터넷 연결을 확인해 주세요.");
+  } finally { clearTimeout(timer); }
   if (!r.ok) throw Object.assign(new Error(data.error || "잠시 문제가 생겼어요."), { status: r.status });
   return data;
 }

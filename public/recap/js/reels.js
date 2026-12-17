@@ -117,11 +117,14 @@ export function reelsView(o) {
       refreshed = true;
       recapFetch("/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: link.url }) }).then((r) => r.json()).then((d) => {
         const safe = (u) => (/^https:\/\/i\.ytimg\.com\/vi\/[\w-]{11}\/hqdefault\.jpg$/.test(String(u || "")) ? u : "");
-        if (!d || !Array.isArray(d.artists) || !d.artists.length || gone()) return;
-        const artists = d.artists.slice(0, 5).map((a) => ({ name: String(a.name || "").slice(0, 40), n: a.n | 0, rep: a.rep && a.rep.title ? { title: String(a.rep.title).slice(0, 80), artist: String(a.rep.artist || "").slice(0, 40), cover: safe(a.rep.cover) } : null }));
+        if (!d || gone()) return;
+        const artists = Array.isArray(d.artists) ? d.artists.slice(0, 5).map((a) => ({ name: String(a.name || "").slice(0, 40), n: a.n | 0, rep: a.rep && a.rep.title ? { title: String(a.rep.title).slice(0, 80), artist: String(a.rep.artist || "").slice(0, 40), cover: safe(a.rep.cover) } : null })) : [];
+        // 곡 목록도 같이 채워요(링크를 처음 불러올 때와 같은 앞 10곡). 그래야 BGM 후보를 영상 서버가 읽는 곡 안에서만 골라요
+        const tracks = Array.isArray(d.tracks) ? d.tracks.slice(0, 10).map((t) => ({ title: String((t && t.title) || "").slice(0, 80), artist: String((t && t.artist) || "").slice(0, 40), cover: safe(t && t.cover) })).filter((t) => t.title) : [];
+        if (!artists.length && !tracks.length) return;
         const cur = dataItem("music");
         if (!cur || !cur.meta || !cur.meta.link || cur.meta.link.url !== link.url) return;
-        saveItem("music", { ...cur, meta: { ...cur.meta, link: { ...cur.meta.link, artists } } });
+        saveItem("music", { ...cur, meta: { ...cur.meta, link: { ...cur.meta.link, ...(artists.length ? { artists } : {}), ...(tracks.length ? { tracks } : {}) } } });
         redrawSoon();
       }).catch(() => {});
     }
