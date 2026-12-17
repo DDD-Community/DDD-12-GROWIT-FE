@@ -55,3 +55,6 @@ export function deleteRoomHistory(key) {
   roomHistory.delete(key);
   return run("readwrite", (store) => store.delete(key));
 }
+
+// 첫 읽기는 이 파일을 받자마자 시작해요(index.html 이 app.js 보다 먼저 불러요). 화면 모듈을 받는 동안 IndexedDB 를 미리 읽어 두면 첫 화면이 기다리지 않아요
+export const firstLoad = loadRoomHistory();

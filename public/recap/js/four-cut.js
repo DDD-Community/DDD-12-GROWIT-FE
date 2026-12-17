@@ -1,7 +1,7 @@
 /* 우리 방 네컷: 방 질문 4개의 장면을 사진관 네컷 한 줄(세로 1:3)로 굽고 저장해요.
  * 장면 그림은 지금은 편지 장면(rq-scene.js)을 그대로 써요. 나중에 AI 가 그린 방 장면 주소로 바꿔 끼우면 돼요.
  * cuts = [{ i, label, src? }] (i: 질문 번호 0~13, src: 장면 그림 주소, 없으면 질문 번호로 찾아요) */
-import { sceneSrc, sceneCanvas } from "./rq-scene.js";
+import { sceneSrc, sceneCanvas, spriteReady } from "./rq-scene.js";
 import { h, icon, toast, track } from "./dom.js";
 
 /* 기준 크기(1배): 2×6인치 사진관 스트립 비율. 저장은 SCALE 배로 구워요 */
@@ -33,6 +33,7 @@ async function ready() {
 async function sceneImage(cut) {
   const src = cut.src || sceneSrc(cut.i);
   if (src) { const img = await loadImg(src); if (img) return img; }
+  await Promise.race([spriteReady(), new Promise((ok) => setTimeout(ok, 3000))]); // 캔버스는 화면에 안 붙어서 그림이 늦게 오면 다시 칠하지 않아요
   const c = sceneCanvas(cut.i);
   await new Promise((ok) => setTimeout(ok, 600)); // 코드 장면: 그로롱 그림이 오고 한 번 더 칠할 시간
   return c;

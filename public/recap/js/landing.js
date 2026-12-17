@@ -639,7 +639,7 @@ function teaArt(alt) {
 /* 시작 화면 집: 초록 그로롱의 집(1086×1448). 위로 하늘 278px(위 띠를 뒤집어 이음) · 아래로 눈밭 293px을 이어 그려 1086×2019 → 본문 390×725.
    좌표는 본문 기준: 그림 픽셀 (x, y) → (x·390/1086, (y+278)·390/1086) */
 const HB_GREEN = {
-  src: "/recap/img/landing-b/house-snow.jpg",
+  src: "/recap/img/landing-b/house-snow.webp",
   s: 3.2, win: { x: 235.9, y: 442.8 }, // 큰 아치 창 가운데(그림 657·955)
   balls: [[168.1, 227.7], [230.9, 226.6]], // 지붕 더듬이 공
   lights: [[64.6, 354.4], [73.6, 361.6], [86.2, 363.1], [90.5, 391.8], [84.4, 399.0], [57.5, 404.7], [71.5, 405.1], [48.8, 408.3], [53.5, 438.8], [101.3, 442.1], [60.0, 446.4], [90.5, 449.3], [75.1, 451.0],
@@ -727,8 +727,8 @@ export function houseBackdrop(host, { alt = "", delay = 1400, onDone, art = "tea
    3) 그로롱은 가끔 눈을 깜빡여요(눈 감은 그림 252:1797 을 잠깐 겹쳐요). 잠깐 뒤 아래에서 문구 → 제목 → 버튼이 올라와요
    4) 시작하기를 누르면 그 위로 약관 시트가 올라와요(249:1625)
    좌표는 시안 그대로 상태 바(62)를 뺀 390 폭 기준이에요. 그림이 아래로 길게(시안 y 794까지) 그려져 있어서 키 큰 화면에서도 잘리지 않아요. */
-const BD_OPEN = "/recap/img/landing-bed/bed-open.jpg";          // 눈 뜨고 폰 보는 그로롱(1086×1448, 피그마 253:1851 image 649)
-const BD_TALL = "/recap/img/landing-bed/bed-closed-tall.jpg";   // 아래 이불을 늘려 그린 눈 감은 그림(1086×1957, image 648) — 바탕 · 깜빡임용
+const BD_OPEN = "/recap/img/landing-bed/bed-open.webp";          // 눈 뜨고 폰 보는 그로롱(1086×1448, 피그마 253:1851 image 649)
+const BD_TALL = "/recap/img/landing-bed/bed-closed-tall.webp";   // 아래 이불을 늘려 그린 눈 감은 그림(1086×1957, image 648) — 바탕 · 깜빡임용
 
 function bedLanding({ onStart, ab }) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;

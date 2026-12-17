@@ -1,6 +1,6 @@
 // 방 초대장 그림(1200×630): 링크 미리보기(카톡 · 아이메시지)와 초대 창 미리보기에 같이 써요.
 // 폰에서 캔버스로 그려요. 방장이 초대 창을 열면 서버에 올려 두고(/api/room action invite_img), 미리보기 봇이 그 그림을 가져가요.
-import { meetLabel } from "./invite-text.js";
+import { meetLabel, ART_V } from "./invite-text.js";
 
 export const W = 1200, H = 630;
 const FONT = '"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
@@ -49,7 +49,7 @@ async function fonts(texts) {
 
 export const THEMES = ["red", "tag"];
 export const DEFAULT_THEME = "tag";
-export const ART_V = "tag-2"; // 그림 모양을 바꾸면 올려 둔 초대장을 다시 그리게 판을 올려요
+export { ART_V }; // 판 번호는 invite-text.js 에 있어요(초대 창이 이 파일을 늦게 받아도 바로 쓰게)
 
 /** { name, host, meetAt, theme } → 캔버스. theme: "red"(빨간 바탕 + 우표 편지지 카드) | "tag"(초록 바탕 + 지붕 꼬리표 편지지) */
 export async function inviteCanvas(info = {}) {

@@ -3,9 +3,9 @@ import { recapHistory, recapPath, recapUrl, roomIdFromInvite } from "./growit-ho
 import { h, icon, toast, sheet, sheetOpen, track } from "./dom.js";
 import { api, seat, saveSeat, myRooms, invitedRooms, openRoomInvite, restoreRoomHistory, photo, forgetPhoto, when, until, summarize, QNA_HIDDEN } from "./api.js";
 import { loadRoomHistory } from "./room-history.js";
+import { freshReplies } from "./reply-seen.js";
+import { startHold } from "./invite-hold.js";
 import { shrinkPhoto, readExifDate } from "./photo.js";
-import { playCredits } from "./credits.js";
-import { landingView } from "./landing.js";
 import { tutorialView, termsSheet, linkView, hasConsent } from "./onboarding.js";
 import { qnaView, qnaProgress, qnaDone, QNA, roomDecor, MOOD_SAY, qnaSummarySheet, qnaList, mySaju, myBirthLabel, myVibe } from "./qna.js";
 import { teamVibe, vibeLine, cleanVibe, ELEM_LABEL } from "./team-vibe.js";
@@ -13,8 +13,6 @@ import { familyOfSaju } from "./hatch-pick.js";
 import { mountStage, buddyIcon, skyPhase, skyMode, SKY_KEY } from "./stage.js";
 import { BUDDIES, SCENES, PW, PH, DEFAULT_LOOK, FAMILY_LOOKS, toFamily } from "./pixel.js";
 import { SOURCES, sourceOf, myData, dataItem, dataSheet, aiFileSheet, gearOf, previewOf, setAuto, filledCount, maybeAskAuto } from "./mydata.js";
-import { aiChatView } from "./ai-chat.js";
-import { reelsView } from "./reels.js";
 import { myRecapJob, myRecapActions, myRecapState, playRoomRecap, openRecapsNow, autoShareRecap, shareRecap, recapRooms } from "./room-recap.js";
 import { sajuSection } from "./room-saju.js";
 import { rqSection, rqTodo, rqLetterOpen, rqLetterClose, rqLetterIsOpen, rqLetterPop, rqListOpen, rqListClose, rqListIsOpen, rqAllOpen } from "./room-q.js";
@@ -27,11 +25,20 @@ import { drawGrorong } from "./grorong.js";
 import { mountXmasRoom } from "./xmas-room.js";
 import { sweepOldVideos } from "./video-owner.js";
 import { initBgm, bgmOn, setBgm, bgmScene } from "./bgm.js";
-import { inviteDataUrl, inviteBlob, ART_V } from "./invite-card.js";
 import { shareBlob } from "./snap.js";
 import { mountSnowCatch } from "./snow-catch.js";
+import { ART_V } from "./invite-text.js";
 
 const $app = document.getElementById("app");
+// 첫 화면에 안 쓰는 화면(시작 · AI · 릴스)은 들어갈 때 받아요. 받는 동안 다른 화면으로 옮겨 가면 늦게 온 화면은 그리지 않아요
+let lazyGen = 0;
+function lazyScreen(load, draw) {
+  const at = location.href, gen = ++lazyGen; // 주소가 같아도(A → B → 뒤로 A) 마지막으로 부른 것만 그려요
+  const current = () => gen === lazyGen && location.href === at;
+  if (!$app.querySelector(".boot")) $app.replaceChildren(h("main", {}, h("div", { class: "loading" }, h("div", { class: "spinner" }), "불러오는 중")));
+  load().then((m) => { if (current()) draw(m); },
+    () => { if (current()) errorScreen("인터넷 연결을 확인하고 다시 열어 주세요.", "화면을 불러오지 못했어요"); });
+}
 const $cta = document.getElementById("cta");
 const roomIdFromPath = () => (recapPath().match(/^\/r\/([A-Za-z0-9_-]{8,24})(?:\/(?:party|town))?\/?$/) || [])[1] || null;
 const onPartyPath = () => /\/party\/?$/.test(recapPath());
@@ -101,7 +108,7 @@ function start() {
   // 시작 화면은 그로롱의 집(집 → 창 안 그로롱)이 기본이에요. 촛불은 ?v=a, 사무실은 ?v=c 로 봐요. 시안 고르는 버튼은 없어요(onVariant 없음)
   // 맨 위 A/B 토글로 시작하기 연출을 비교해요: A = 그로롱의 집(b) · B = 책상 앞 그로롱(d). 고른 건 이 폰에 기억해요
   const pick = ({ a: "a", c: "c", d: "d" })[new URLSearchParams(location.search).get("v")] || (lsGet(LAND_AB) === "d" ? "d" : "b");
-  const landing = landingView({
+  lazyScreen(() => import("./landing.js"), ({ landingView }) => $app.replaceChildren(landingView({
     variant: pick, // ?v=a 촛불 · ?v=c 사무실 · ?v=d 책상
     // 주소의 ?v= 가 고른 안을 계속 덮어쓰지 않게, 토글을 누르면 주소에서 v 를 빼고 다시 그려요
     onVariant: (k) => {
@@ -113,8 +120,7 @@ function start() {
     // My › 「처음부터 다시 보기」(?again=1)로 왔으면 동의했어도 동의 · 튜토리얼부터 다시 봐요. 모은 데이터와 방은 그대로예요
     onStart: () => (hasConsent() && new URLSearchParams(location.search).get("again") !== "1" ? (lsSet(STARTED, "1"), go("/")) : termsSheet({ onAgree: () => { track("terms_agree"); onboarding(); } })),
     onHow: () => howSheet(),
-  });
-  $app.replaceChildren(landing);
+  })));
   setCta();
 }
 /* 처음 시작
@@ -554,6 +560,7 @@ function reelsPage() {
   const q = new URLSearchParams(location.search);
   const roomId = q.get("room") || "", seatInfo = roomId ? myRooms()[roomId] : null;
   const room = seatInfo && seatInfo.memberId ? { id: roomId, name: seatInfo.roomName || "회고 방" } : null;
+  lazyScreen(() => import("./reels.js"), ({ reelsView }) => {
   reels = reelsView({
     name: myNick(),
     room, fresh: q.get("new") === "1",
@@ -574,6 +581,7 @@ function reelsPage() {
     },
   });
   $app.replaceChildren(reels.main);
+  });
 }
 
 function aiChatPage() {
@@ -581,7 +589,7 @@ function aiChatPage() {
   const aiBack = (() => { const b = new URLSearchParams(location.search).get("back") || ""; return /^\/r\/[A-Za-z0-9_-]+\?card=\d+$/.test(b) ? b : ""; })(); // 우리 방 주소만 받아요
   document.title = "그로롱 AI · 그로잇";
   setCta();
-  $app.replaceChildren(aiChatView({
+  lazyScreen(() => import("./ai-chat.js"), ({ aiChatView }) => $app.replaceChildren(aiChatView({
     look: myLook(),
     onBack: () => go(aiBack || "/"), onHome: () => go(aiBack || "/"),
     onRecap: () => openRecap(), // 나의 Recap 보기: 다 모였으면 릴스로, 아니면 안내 팝업
@@ -590,7 +598,7 @@ function aiChatPage() {
     onSaved: aiBack ? (key) => { if (key !== "ai") return; toast("답을 모았어요. 방으로 돌아가 카드에 넣을게요"); setTimeout(() => { if (location.search.includes("ai=1")) go(aiBack); }, 1400); } : undefined,
     onFile: (key, done) => dataSheet(key, { onSaved: done, inChat: true }),
     onAiFile: (done) => aiFileSheet({ onSaved: done }),
-  }));
+  })));
 }
 
 /* ---------- 홈 화면 A: 내 캐릭터의 방(스노우볼) + 내 데이터 + 오른쪽 아래 추가 버튼 ---------- */
@@ -959,7 +967,7 @@ function friendReplied(replies) {
   if (!document.querySelector("main.me-home") || document.querySelector(".sheet-back, .rv-back, .lt-pop-back, .lt-page")) return;
   let seen = [];
   try { seen = JSON.parse(localStorage.getItem(REPLY_SEEN) || "[]"); } catch { /* 처음 */ }
-  const fresh = replies.filter((r) => r.keys.some((k) => !seen.includes(k)));
+  const fresh = freshReplies(replies, seen);
   if (!fresh.length) return;
   try { localStorage.setItem(REPLY_SEEN, JSON.stringify([...seen, ...fresh.flatMap((r) => r.keys)].slice(-120))); } catch { /* 저장이 막혀도 시트는 보여요 */ }
   track("home_reply_sheet");
@@ -1280,9 +1288,9 @@ async function room(id) {
   if (letter !== null) rqLetterOpen(Number(letter), RQ, false);
 }
 
-function errorScreen(msg) {
+function errorScreen(msg, title = "방을 열지 못했어요") {
   stopPoll();
-  $app.replaceChildren(nav(), h("main", {}, h("div", { class: "surface empty" }, h("b", {}, "방을 열지 못했어요"), h("p", { class: "muted" }, msg), h("button", { class: "btn secondary", onclick: () => go("/") }, "홈으로"))));
+  $app.replaceChildren(nav(), h("main", {}, h("div", { class: "surface empty" }, h("b", {}, title), h("p", { class: "muted" }, msg), h("button", { class: "btn secondary", onclick: () => go("/") }, "홈으로"))));
   setCta();
 }
 
@@ -1938,32 +1946,42 @@ async function enterTown() {
 }
 
 /* ---------- 초대 ---------- */
+const INVITE_HOLD_MS = 6000; // 초대장 그림을 올리는 동안 링크 보내기를 막아 두는 최대 시간
 function inviteSheet(first) {
   const id = view.room.id;
+  const card = import("./invite-card.js").catch(() => { throw new Error("초대장을 만들지 못했어요. 인터넷 연결을 확인해 주세요."); }); // 초대장 그림은 이 창을 열 때 받아요
   const url = inviteUrl(id);
   const info = { name: view.room.name, host: (view.members.find((m) => m.host) || {}).name || "", meetAt: view.room.meetAt };
   const pic = h("img", { class: "invite-pic", alt: "링크를 받은 친구에게 보이는 초대장", hidden: true });
   const s = sheet({ title: first ? "방이 만들어졌어요" : "친구 초대하기", sub: "링크를 단톡방에 보내면 별명만 적고 바로 들어와요." });
   const text = `${view.room.name}에서 올해를 같이 돌아보자! 카드 10장에 답하면 모임 날 서로의 엔딩 크레딧을 볼 수 있어.`;
+  const k = `growit-invite-sig:${id}`, sig = JSON.stringify({ ...info, art: ART_V });
+  let upload = false; // 방장이고 방 이름 · 방장 별명 · 모임 날이 바뀌었으면 초대장 그림을 새로 올려요
+  if (view.me.isHost) { try { upload = localStorage.getItem(k) !== sig; } catch { upload = true; } }
+  const copyBtn = h("button", { class: "btn lg secondary", onclick: async () => { if (await copy(url)) { toast("링크를 복사했어요"); track("invite_copy"); } } }, icon.copy(18), "링크 복사");
+  const shareBtn = navigator.share ? h("button", { class: "btn lg primary", onclick: async () => { try { await navigator.share({ title: view.room.name, text, url }); track("invite_copy"); } catch { /* 닫음 */ } } }, icon.share(18), "보내기") : null;
+  const wait = h("p", { class: "muted invite-wait", hidden: true }, "링크 미리보기에 들어갈 초대장을 올리는 중이에요");
+  // 초대장 그림을 올리는 동안은 링크 보내기를 잠깐 막아요. 그림이 올라가기 전에 보낸 링크는 카톡이 기본 그림으로 기억해 버려요(미리보기 5분 캐시).
+  // 올리기가 늦거나 실패해도 INVITE_HOLD_MS 뒤에는 풀어서 링크는 언제든 보낼 수 있어요
+  const hold = (on) => { for (const b of [copyBtn, shareBtn]) if (b) b.disabled = on; wait.hidden = !on; };
+  const release = upload ? startHold(hold, INVITE_HOLD_MS) : () => {};
   s.body.append(
     pic,
     h("div", { class: "link-box" }, h("span", {}, url)),
-    h("div", { class: "cta-row" },
-      h("button", { class: "btn lg secondary", onclick: async () => { if (await copy(url)) { toast("링크를 복사했어요"); track("invite_copy"); } } }, icon.copy(18), "링크 복사"),
-      navigator.share ? h("button", { class: "btn lg primary", onclick: async () => { try { await navigator.share({ title: view.room.name, text, url }); track("invite_copy"); } catch { /* 닫음 */ } } }, icon.share(18), "보내기") : null),
+    h("div", { class: "cta-row" }, copyBtn, shareBtn),
+    wait,
     h("button", { class: "btn ghost block invite-save", type: "button", onclick: async () => {
-      try { const r = await shareBlob(await inviteBlob(info), "growit-invite.jpg", view.room.name); track("invite_img_save"); if (r === "saved") toast("초대장을 저장했어요"); } catch (e) { toast(e.message || "초대장을 만들지 못했어요"); }
+      try { const r = await shareBlob(await (await card).inviteBlob(info), "growit-invite.jpg", view.room.name); track("invite_img_save"); if (r === "saved") toast("초대장을 저장했어요"); } catch (e) { toast(e.message || "초대장을 만들지 못했어요"); }
     } }, "초대장 이미지 저장"),
     h("p", { class: "muted" }, "한 방에 12명까지 들어올 수 있어요. 카톡 안에서 열리면 사진 올리기가 막힐 수 있어서, 오른쪽 위 메뉴에서 '다른 브라우저로 열기'를 권해요."));
   // 초대장 그림: 이 폰에서 그려서 보여 주고, 방장이면 서버에 올려 둬요(카톡 · 아이메시지 링크 미리보기가 이 그림을 가져가요)
-  inviteDataUrl(info).then(async (img) => {
+  card.then(async ({ inviteDataUrl }) => {
+    const img = await inviteDataUrl(info);
     pic.src = img; pic.hidden = false;
-    if (!view.me.isHost) return;
-    const k = `growit-invite-sig:${id}`, sig = JSON.stringify({ ...info, art: ART_V });
-    if (localStorage.getItem(k) === sig) return; // 방 이름 · 방장 별명 · 모임 날이 그대로면 다시 올리지 않아요
+    if (!upload) return; // 방 이름 · 방장 별명 · 모임 날이 그대로면 다시 올리지 않아요
     await api(null, { roomId: id, body: { action: "invite_img", roomId: id, image: img } });
     try { localStorage.setItem(k, sig); } catch { /* 저장 공간이 없으면 다음에 또 올려요 */ }
-  }).catch(() => { /* 그림을 못 그리거나 못 올려도 링크는 그대로 보낼 수 있어요 */ });
+  }).catch(() => { /* 그림을 못 그리거나 못 올려도 링크는 그대로 보낼 수 있어요 */ }).finally(release);
 }
 
 /* ---------- 카드 하나 ---------- */
@@ -2248,11 +2266,11 @@ function answerForm(c) {
 
 /* ---------- 새로 고침 ---------- */
 async function refresh() {
-  if (!view) return;
+  if (!view) return true;
   const id = view.room.id;
   try {
     const v = await api({ id }, { roomId: id });
-    if (v.preview) return;
+    if (v.preview) return true;
     v.clientAt = Date.now();
     if (artDemo) artDemo(v); // 답 그림 실험 미리보기는 새로 받아 와도 유지해요
     // 카드·사람·크레딧뿐 아니라 파티 방 상태와 방 설정(질문 주기·모임 시간)이 바뀌어도 다시 그려요
@@ -2265,21 +2283,40 @@ async function refresh() {
       if (openSheet && !openSheet.editing) fillCard();
       if (openField && openField.el.isConnected) { const old = openField.el, next = openFieldOf(view, openField.close); next ? old.replaceWith(next) : old.remove(); }
     }
-  } catch { /* 다음에 다시 */ }
+    return true;
+  } catch (e) { return !!e.status && e.status < 500; /* 다음에 다시. 연결 · 서버 문제만 실패로 세요 */ }
 }
-function startPoll() { stopPoll(); poll = setInterval(() => { if (!document.hidden) refresh(); }, 15000); }
-function stopPoll() { clearInterval(poll); poll = null; }
+// 15초마다 새로 받아요. 실패가 이어지면 간격을 두 배씩(최대 2분) 늘리고, 두 번째 실패에 한 번만 알려요. 성공하면 다시 15초
+let pollGen = 0;
+function startPoll() {
+  stopPoll();
+  const gen = ++pollGen;
+  let fails = 0;
+  const next = () => { poll = setTimeout(async () => {
+    if (!document.hidden) {
+      const ok = await refresh();
+      if (gen !== pollGen) return; // 그사이 방을 나갔거나 다시 시작했어요
+      fails = ok ? 0 : fails + 1;
+      if (fails === 2) toast("연결이 불안정해요. 다시 연결되면 새로 고칠게요.");
+    }
+    next();
+  }, Math.min(15000 * 2 ** fails, 120000)); };
+  next();
+}
+function stopPoll() { clearTimeout(poll); poll = null; pollGen++; }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
-  if (poll) refresh();
+  if (poll) { const gen = pollGen; refresh().then((ok) => ok && gen === pollGen && startPoll()); } // 연결이 돌아왔으면 늘어난 간격을 15초로 되돌려요
   else if (document.querySelector("main.rooms-tab") && !sheetOpen()) roomsView();
 });
 
 /* ---------- 엔딩 크레딧 ---------- */
 async function openCredits(memberId) {
   const id = view.room.id;
-  let script;
-  try { script = (await api({ id, credits: memberId }, { roomId: id })).credits; } catch (e) { return toast(e.message); }
+  const mod = import("./credits.js").catch(() => { throw new Error("인터넷 연결을 확인해 주세요."); });
+  let script, playCredits;
+  try { [script, { playCredits }] = await Promise.all([api({ id, credits: memberId }, { roomId: id }).then((d) => d.credits), mod]); } catch (e) { return toast(e.message); }
+  if (!view || view.room.id !== id) return; // 받는 사이 방을 나갔어요
   const proudOf = view.members.find((m) => m.id === view.me.id);
   playCredits(script, {
     mine: memberId === view.me.id,
