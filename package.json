@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "NODE_OPTIONS='--no-experimental-webstorage' next dev --turbopack",
     "build": "next build && node scripts/configure-recap.mjs",
+    "test:recap-route": "node --experimental-vm-modules --test test/recap-route.test.mjs",
     "start": "next start -H 0.0.0.0 -p 3000",
     "lint": "next lint",
     "storybook": "storybook dev -p 6006 -c stories/.storybook",
