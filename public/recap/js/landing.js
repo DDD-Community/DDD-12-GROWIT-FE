@@ -631,7 +631,7 @@ function teaArt(alt) {
     h("img", { src: "/recap/img/landing-b/grorong-tea-wide-cross.jpg", alt }), // 창살(세로 막대 둘)이 감옥 같다는 의견에 십자 창틀로 바꾼 그림
     part("tw-under", "/recap/img/landing-b/tea-cup-under-cross.png", [232, 754, 354, 852]),
     part("tw-cup", "/recap/img/landing-b/tea-cup-cross.png", [244, 766, 342, 842]),
-    part("tw-eyes", "/recap/img/landing-b/tea-eyes-closed.png", [255, 712, 337, 752]),
+    part("tw-eyes", "/recap/img/landing-b/tea-eyes-closed.png", [240, 697, 350, 775]),
     h("span", { class: "tw tw-steam", style: at(266, 690, 302, 774) }, h("i"), h("i")),
   ];
 }
