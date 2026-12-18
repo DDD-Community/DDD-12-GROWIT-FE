@@ -1,4 +1,4 @@
-// 크리스마스 편지에 얹는 사진: 그날 질문을 기본 그로롱(연두빛 3D 그로롱, grorong-3d.png) 하나가 한 장면으로 연기해요(질문 14개마다 한 장면).
+// 크리스마스 편지에 얹는 사진: 그날 질문을 기본 그로롱(연두빛 3D 그로롱, grorong-3d.webp) 하나가 한 장면으로 연기해요(질문 14개마다 한 장면).
 //   · 우표처럼: 장면마다 한 가지 파스텔 단색 바탕 + 왼쪽 위 소인(GROWIT 2026) + 그로롱을 크게(허리 위만 보여도 돼요)
 //   · 소품은 질문을 알아볼 만큼 하나둘만, 납작한 그림으로 그려요. 풍선 끈 · 트로피 · 우산 · 깃발은 흔드는 손에 쥐여 줘요
 //   · 그림이 늦게 불러와지면 다시 그려요
@@ -6,7 +6,7 @@
 const W = 150, H = 178; // 사진 칸 비율(74×88)과 같게, 3배로 그려요
 
 // 기본 그로롱 그림: box = 그림 속 캐릭터가 차지한 칸(투명 여백 빼고) · hand = 흔드는 손(칸 안 비율)
-const SPR = { src: "/recap/img/grorong/grorong-3d.png", box: [122, 126, 519, 716], hand: [0.93, 0.52] };
+const SPR = { src: "/recap/img/grorong/grorong-3d.webp", box: [122, 126, 519, 716], hand: [0.93, 0.52] };
 const waiters = new Set();
 const IMG = typeof Image === "function" ? new Image() : null;
 if (IMG) IMG.onload = () => waiters.forEach((fn) => fn());

@@ -10,7 +10,7 @@ import { nodeToBlob, shareBlob } from "./snap.js";
 import { BUDDIES, DEFAULT_LOOK, toFamily } from "./pixel.js";
 import { bgmHold } from "./bgm.js";
 
-const GRORONG = "/recap/img/grorong/grorong-3d.png"; // 그로롱 대표 캐릭터: 그로롱이 말해 주는 장(첫 장 · 숫자로 본 2026)에만
+const GRORONG = "/recap/img/grorong/grorong-3d.webp"; // 그로롱 대표 캐릭터: 그로롱이 말해 주는 장(첫 장 · 숫자로 본 2026)에만
 const LOOK_KEY = "growit-room-look-v1"; // app.js 와 같은 열쇠: 내가 고른 캐릭터
 /** 이 Recap 주인의 캐릭터 그림(배경을 오려 낸 그림). look 이 없으면 이 기기에서 고른 내 캐릭터 */
 export function charSrc(look) {

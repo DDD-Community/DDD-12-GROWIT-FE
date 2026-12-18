@@ -503,11 +503,11 @@ function candleLanding({ onStart, ab }) {
   timer.addEventListener("click", () => { timer.classList.remove("tapped"); void timer.offsetWidth; timer.classList.add("tapped"); });
   const fxCanvas = h("canvas", { class: "cd-fx", "aria-hidden": "true" });
   const confetti = h("canvas", { class: "cd-confetti", "aria-hidden": "true" });
-  const candleBox = h("div", { class: "cd-candle2" }, h("img", { src: "/recap/img/landing/candle-green-body.png", alt: "" }), fxCanvas);
+  const candleBox = h("div", { class: "cd-candle2" }, h("img", { src: "/recap/img/landing/candle-green-body.webp", alt: "" }), fxCanvas);
   // 시작 연출(피그마 130:4557): 아직 녹지 않은 멀쩡한 초를 크게 보여 주고 → 성냥이 다가와 불을 붙이면 → 화면이 물러나며 지금의 시작 화면이 나와요
   const playIntro = !reduce;
   const introCanvas = h("canvas", { class: "cd-intro-fx", "aria-hidden": "true" });
-  const introLayer = playIntro ? h("div", { class: "cd-intro", "aria-hidden": "true" }, h("img", { src: "/recap/img/landing/candle-intact.png", alt: "" }), introCanvas) : null;
+  const introLayer = playIntro ? h("div", { class: "cd-intro", "aria-hidden": "true" }, h("img", { src: "/recap/img/landing/candle-intact.webp", alt: "" }), introCanvas) : null;
   // 성냥: 그림(match-lit.png) 오른쪽 끝에서 잘린 나무 막대를 같은 각도·굵기로 이어 붙여, 왼쪽으로 와도 끝이 보이지 않아요
   const match = playIntro ? h("div", { class: "cd-match", "aria-hidden": "true" }, h("img", { src: "/recap/img/landing/match-lit.png", alt: "" }), h("span", { class: "cd-stick" })) : null;
   const scene = h("div", { class: "cd-scene", "aria-hidden": "false" },
@@ -794,7 +794,7 @@ function bedLanding({ onStart, ab }) {
    좌표는 시안 그대로 상태 바(62)를 뺀 390×690 판 기준이에요. 그림 한 장(넓은 그림)을 시안 구도까지 그대로 키워요(바꿔 끼우는 그림이 없어 겹침이 없어요).
    피그마 249:1607(다가간 구도) 그림은 넓은 그림(264:1966)을 같은 배율로 y 648부터 잘라 낸 것과 같아요(두 그림을 겹쳐 맞췄어요).
    그래서 넓은 그림 한 장을 1.666배 키우면 그대로 시안 구도가 돼요. 눈 감은 조각은 281:2164 그림의 감은 눈 선을 뜬 눈 자리에 옮겨 그렸어요. */
-const DK_WIDE = "/recap/img/landing-desk/desk-wide.jpg";   // 넓게(1620×2875, image 648 · 264:1966). 땀방울은 지우고(나중에 맺혀요) 키워도 덜 흐리게 원본 크기 그대로
+const DK_WIDE = "/recap/img/landing-desk/desk-wide.webp";   // 넓게(1620×2875, image 648 · 264:1966). 땀방울은 지우고(나중에 맺혀요) 키워도 덜 흐리게 원본 크기 그대로
 const DK_SWEAT = "/recap/img/landing-desk/sweat.png";      // 넓은 그림 x 936 · y 1289 · 66×97 에서 오려 낸 땀방울(아래 테두리까지)
 const DK_BLINK = "/recap/img/landing-desk/desk-blink.png"; // 다가간 그림 x 596 · y 768 · 320×110: 뜬 눈을 얼굴색으로 메우고, 옆으로 옮긴 눈 자리에 감은 눈 선(281:2164)을 얹은 조각(가장자리 8px 투명)
 // 딴생각하는 눈(피그마 281:2211): 줌 도중 두 눈이 옆(창 쪽)으로 16.8px(넓은 그림 픽셀) 살짝 옮겨 가요
@@ -941,8 +941,8 @@ export function landingView({ onStart, onHow, variant = "a", onVariant }) {
    멀어지고, 양쪽 끝엔 가까운 동료가 크게 잘려 보여요. 벽 일력이 1월 → 12월로 점점 빠르게 뜯겨 나가다 12월에서 멈추면,
    그로롱이 깜짝 놀라고(!) → "올해 뭐했지?" 생각에 잠겨요. 그다음 아래에서 문구 → 제목 → 버튼이 올라와요(누르면 건너뛰기).
    장면은 390×844 시안 좌표 그대로 한 판(.of-stage)에 그리고, 화면이 더 크면 그만큼 키워요(위쪽 가운데 기준).
-   그로롱은 기본 그로롱 그림(landing-rail/grorong.png). 뒷모습 그림은 없어서 동료들은 같은 모양(초록 둥근 머리 · 더듬이)을 SVG로 그려요. */
-const OF_IMG = "/recap/img/landing-rail/grorong.png"; // 기본 그로롱(600×801)
+   그로롱은 기본 그로롱 그림(landing-rail/grorong.webp). 뒷모습 그림은 없어서 동료들은 같은 모양(초록 둥근 머리 · 더듬이)을 SVG로 그려요. */
+const OF_IMG = "/recap/img/landing-rail/grorong.webp"; // 기본 그로롱(600×801)
 const OF_FLIP = [520, 430, 360, 300, 250, 220, 200, 200, 230, 300, 420]; // 1월→2월 … 11월→12월 사이(ms): 점점 빨라지다 연말에 느려져요
 const OF_BACK = '<svg viewBox="0 0 100 124" aria-hidden="true"><defs><radialGradient id="ofg" cx="42%" cy="32%" r="72%"><stop offset="0" stop-color="#d9efc5"/><stop offset="1" stop-color="#a5cd87"/></radialGradient></defs>'
   + '<path d="M38 34 L27 8 M62 34 L73 8" stroke="#b2d796" stroke-width="5.5" stroke-linecap="round"/><circle cx="26" cy="7" r="7.5" fill="url(#ofg)"/><circle cx="74" cy="7" r="7.5" fill="url(#ofg)"/>'
