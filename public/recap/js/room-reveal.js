@@ -4,6 +4,7 @@
 import { h, icon, toast, track } from "./dom.js";
 import { api, when } from "./api.js";
 import { deviceSub } from "./reels-notify.js";
+import { myPushPath, outSheet, homeSheet, calButton } from "./outside.js";
 import { confetti, party } from "./confetti.js";
 
 const SEEN = "growit-room-reveal-seen-v1"; // { [방]: 본 때 } — 방마다 공개 팝업은 한 번만
@@ -77,7 +78,8 @@ export function countdownCard(v, target, { onPush } = {}) {
     h("div", { class: "rv-clock", "data-cd": String(target), "data-cd-kind": "big" },
       box("cd-d", String(t.d), "일", !t.d), box("cd-h", t.hh, "시간"), box("cd-m", t.mm, "분"), box("cd-s", t.ss, "초")),
     h("p", { class: "muted rv-count-sub" }, all ? `${when(v.recapReveal.at)}이 되면 바로 열려요` : `${when(v.recapReveal.at)} 공개 · ${up}/${n}명이 올렸어요 · 모두 올려야 열려요`),
-    pushButton(v, onPush));
+    pushButton(v, onPush),
+    calButton(v));
 }
 
 /** 공개 시간은 지났는데 아직 안 올린 사람이 있을 때: 누구를 기다리는지 보여 줘요. 마지막 사람이 올리면 바로 열려요 */
@@ -124,6 +126,9 @@ function pushButton(v, onChange) {
         await api(null, { roomId: v.room.id, body: { action: "push_room_off", roomId: v.room.id } });
         toast("공개 알림을 껐어요. 앱에 들어오면 팝업으로는 알려 드려요");
       } else {
+        // 카톡 안 · iPhone Safari 탭은 구독이 안 돼요: 바깥 브라우저 · 홈 화면 추가를 먼저 안내해요(그로잇 앱 화면은 아래 안내 그대로)
+        const path = window.ReactNativeWebView ? "ok" : myPushPath();
+        if (path !== "ok") { btn.disabled = false; return path === "kakao" ? outSheet("공개 알림을 받으려면") : homeSheet(); }
         const d = await deviceSub();
         if (!d.sub) {
           btn.disabled = false;
@@ -132,7 +137,7 @@ function pushButton(v, onChange) {
             denied: "브라우저 알림이 꺼져 있어요. 설정에서 켜 주세요. 앱에 들어오면 팝업으로도 알려 드려요",
             unsupported: window.ReactNativeWebView // 그로잇 앱 화면 안: 홈 화면에 추가해도 웹 푸시를 못 받아요
               ? "앱 화면에서는 아직 공개 알림을 받을 수 없어요. 공개되면 방에 들어올 때 팝업으로 알려 드려요"
-              : "이 브라우저는 알림을 받을 수 없어요. iPhone은 홈 화면에 추가하면 받을 수 있어요",
+              : "이 브라우저는 알림을 받을 수 없어요. 공개되면 방에 들어올 때 팝업으로 알려 드려요",
           }[d.state] || "알림을 켜지 못했어요. 잠시 뒤 다시 해 주세요", 4200);
         }
         await api(null, { roomId: v.room.id, body: { action: "push_room", roomId: v.room.id, sub: d.sub } });
