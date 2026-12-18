@@ -2524,8 +2524,8 @@ img.tw-act-ico { width: 34px; height: 34px; object-fit: contain; filter: drop-sh
 
 /* Recap 마을: 집에 들고 날 때 잠깐 깜빡 */
 .tw-stage::after { content: ""; position: absolute; inset: 0; background: #09090b; opacity: 0; pointer-events: none; z-index: 5; }
-.tw-stage.tw-blink::after { animation: twBlink .45s ease-out; }
-@keyframes twBlink { 0% { opacity: .85; } 100% { opacity: 0; } }
+.tw-stage.tw-blink::after { animation: townBlink .45s ease-out; }
+@keyframes townBlink { 0% { opacity: .85; } 100% { opacity: 0; } } /* 차 마시는 그로롱 눈 깜빡임(twBlink)과 이름이 겹치면 뒤의 것이 덮어써요 */
 @media (prefers-reduced-motion: reduce) { .tw-stage.tw-blink::after { animation: none; } }
 
 /* 우리 방 사주 궁합 */
