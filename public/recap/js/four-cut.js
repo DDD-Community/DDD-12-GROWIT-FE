@@ -16,7 +16,13 @@ export const FOUR_CUT_THEMES = {
 };
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Nanum+Pen+Script&display=swap";
-const loadImg = (src) => new Promise((ok) => { const img = new Image(); img.decoding = "async"; img.onload = () => ok(img); img.onerror = () => ok(null); img.src = src; });
+/* 장면(최대 100KB)·그로롱(214KB) 다섯 장 약 610KB 는 느린 망(1.6Mbps)에서 3초쯤 걸려요. 넉넉히 8초 넘으면 null 로 끝내
+ * 코드 장면으로 바꿔요(뒤늦은 onload 는 이미 끝난 Promise 라 무시돼요) */
+export const IMG_WAIT_MS = 8000;
+export const loadImg = (src) => new Promise((ok) => {
+  const img = new Image(); img.decoding = "async"; img.onload = () => ok(img); img.onerror = () => ok(null); img.src = src;
+  setTimeout(() => ok(null), IMG_WAIT_MS);
+});
 
 async function ready() {
   if (!document.getElementById("lt-fonts")) {
