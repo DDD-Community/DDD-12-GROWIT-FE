@@ -173,7 +173,13 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
   if (!src) return;
   const cur = dataItem(key);
   const st = { text: cur ? cur.text || "" : "", photo: cur ? cur.photo || "" : "", meta: cur ? cur.meta || null : null };
-  const s = sheet({ title: `${src.emoji} ${src.label}에서 불러오기`, sub: `"${src.item}" 카드에 바로 쓸 수 있게 이 폰에 넣어 둬요.` });
+  // 사진은 고르자마자 저장해요(unsent). 「저장하기」 없이 창을 닫아도 부른 쪽 화면이 새 사진으로 다시 그려지게 닫을 때 알려요
+  //   사진을 읽는 중에 창을 닫으면 저장이 닫기보다 늦게 끝나요. 그때는 저장이 끝난 자리에서 바로 알려요
+  let unsent = false, closed = false;
+  const flush = () => { if (unsent && onSaved && dataItem(key)) { unsent = false; onSaved(dataItem(key)); } };
+  const markUnsent = () => { unsent = true; if (closed) flush(); };
+  const s = sheet({ title: `${src.emoji} ${src.label}에서 불러오기`, sub: `"${src.item}" 카드에 바로 쓸 수 있게 이 폰에 넣어 둬요.`,
+    onClose: () => { closed = true; flush(); } });
 
   const result = h("div", { class: "data-result", "aria-live": "polite" });
   // 링크(리캡)로 불러온 음악은 상위 10곡 중에서 다시 고를 수 있어요. 고른 곡이 위에 크게, 목록에는 체크 표시
@@ -190,7 +196,7 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
       quiet = true; showResult(); quiet = false;
     };
     const many = Array.isArray(m.photos) && m.photos.length > 0; // 여러 장 사진은 사진 묶음만 보여요
-    if (many) { result.replaceChildren(photosCard(m)); err.hidden = true; return; }
+    if (many) { result.replaceChildren(photosCard(m, stored ? removePhoto : null)); err.hidden = true; return; }
     result.replaceChildren(...(st.text || st.photo ? [h("span", { class: "chip soft" }, m.link ? `불러온 내용 · ${m.link.title || "리캡"}` : "불러온 내용"),
       m.cover ? h("div", { class: "dr-song" }, h("span", { class: "cover-crop dr-cover" }, h("img", { src: m.cover, alt: "고른 곡의 앨범 표지", referrerpolicy: "no-referrer" })), h("p", {}, st.text)) : st.text ? h("p", {}, st.text) : h("p", { class: "muted" }, Array.isArray(m.photos) && m.photos.length ? `사진 ${m.photos.length}장` : "사진·캡처 1장"),
       m.talk ? talkCard(m.talk) : null,
@@ -210,15 +216,31 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
   const note = h("p", { class: "year-note", role: "status", hidden: true });
   const isPhoto = src.kind === "photo";
   // 사진첩: 여러 장(최대 MAX_PHOTOS)을 한 번에 골라, 찍은 때·위치를 읽고 작게 줄여 둬요. 올해의 한 장만 크게 남겨요
+  // 사진 더하기 · 빼기는 한 번에 하나만 해요. 읽는 중(몇 초)에 ✕ 를 누르면, 먼저 읽어 둔 목록으로 저장하면서 뺀 사진이 되살아났어요
+  let busy = false;
   const loadPhotos = async (files) => {
+    if (busy) return toast("사진 읽는 중이에요. 다 읽은 뒤에 다시 해 주세요");
+    busy = true;
+    try { return await readPhotos(files); } finally { busy = false; }
+  };
+  const readPhotos = async (files) => {
     const fs = files.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name));
-    // 폰 사진첩 창은 고를 수 있는 장수를 막을 방법이 없어서(브라우저 한계), 넘게 고르면 아무것도 바꾸지 않고 다시 골라 달라고 해요.
-    // 예전엔 앞의 10장만 넣었는데, 어떤 10장인지 알기 어렵고 넣어 둔 사진이 바뀐 것처럼(초기화) 보였어요
-    if (fs.length > MAX_PHOTOS) {
-      track("data_photos_over");
-      return toast(`사진은 ${MAX_PHOTOS}장까지 고를 수 있어요. ${fs.length}장을 골라서 넣지 않았어요. ${MAX_PHOTOS}장 이하로 다시 골라 주세요`, 4500);
-    }
     if (!fs.length) return toast("사진을 골라 주세요");
+    // 새로 고른 사진은 넣어 둔 사진 뒤에 이어 붙여요(예전엔 새로 고를 때마다 앞서 넣은 사진이 다 지워졌어요).
+    //   영상용 큰 사진이 빠진 묶음(bigWarn)은 이어 붙여도 Recap 을 못 만들어서, 그때만 새로 골라요
+    const had = st.meta && Array.isArray(st.meta.photos) ? st.meta.photos : [];
+    const hadBig = had.length ? await getBigSet(st.meta.bigId) : null;
+    const keep = !!hadBig && hadBig.length === had.length;
+    const base = keep ? had : [];
+    const room = MAX_PHOTOS - base.length;
+    // 폰 사진첩 창은 고를 수 있는 장수를 막을 방법이 없어서(브라우저 한계), 넘게 고르면 아무것도 바꾸지 않고 다시 골라 달라고 해요.
+    // 앞의 몇 장만 넣으면 어떤 사진이 들어갔는지 알기 어려워요
+    if (fs.length > room) {
+      track("data_photos_over");
+      return toast(!room ? `사진 ${MAX_PHOTOS}장이 다 찼어요. 사진의 ✕ 로 몇 장 뺀 뒤 더해 주세요`
+        : base.length ? `지금 ${room}장 더 넣을 수 있어요(최대 ${MAX_PHOTOS}장). ${fs.length}장을 골라서 넣지 않았어요`
+        : `사진은 ${MAX_PHOTOS}장까지 고를 수 있어요. ${fs.length}장을 골라서 넣지 않았어요. ${MAX_PHOTOS}장 이하로 다시 골라 주세요`, 4500);
+    }
     imageZone.show({ title: "사진 읽는 중…", hint: `${fs.length}장`, busy: true });
     const photos = [], kept = [], big = [];
     for (const f of fs) {
@@ -232,14 +254,25 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
         kept.push(f);
       } catch { /* 못 연 사진은 건너뛰어요 */ }
     }
+    if (!photos.length) { toast("사진을 열지 못했어요. 다른 사진으로 골라 주세요"); return base.length ? showZone() : imageZone.show({ title: "사진첩에서 고르기", hint: "사진을 열지 못했어요. 다른 사진으로 골라 주세요" }); }
     let bigId = `ph-${Date.now()}`;
-    if (!(await putBigSet(bigId, big))) { bigId = ""; toast("영상용 사진을 이 폰에 저장하지 못했어요. 저장 공간을 확인하거나 사파리·크롬에서 열어 주세요", 4200); }
-    if (!photos.length) { imageZone.show({ title: "사진첩에서 고르기", hint: "사진을 열지 못했어요. 다른 사진으로 골라 주세요" }); return; }
+    if (!(await putBigSet(bigId, [...(keep ? hadBig : []), ...big]))) {
+      toast("영상용 사진을 이 폰에 저장하지 못했어요. 저장 공간을 확인하거나 사파리·크롬에서 열어 주세요", 4200);
+      if (base.length) return showZone(); // 넣어 둔 사진은 그대로 둬요
+      bigId = "";
+    }
     if (kept.length < fs.length) toast(`${fs.length - kept.length}장은 열지 못해서 뺐어요`);
-    st.files = kept; st.rep = 0;
-    st.meta = { via: "photos", photos, sum: summarize(photos, YEAR), ...(bigId ? { bigId } : {}) };
+    const all = [...base, ...photos];
+    st.files = [...base.map(() => null), ...kept]; // 대표 사진을 크게 다시 줄일 원본(이번에 고른 것만 있어요)
+    st.meta = { via: "photos", photos: all, sum: summarize(all, YEAR), ...(bigId ? { bigId } : {}), rep: base.length ? st.rep || 0 : 0 };
     bigWarn.hidden = !!bigId;
-    await setRep(0, true);
+    if (base.length) showZone(); else await setRep(0, true); // 이어 붙일 땐 대표 사진을 그대로 둬요
+    // 고르자마자 이 폰에 저장해요. 「저장하기」를 누르기 전에 창이 닫히거나 페이지가 새로 열려도 고른 사진이 남아요
+    if (saveItem(key, { text: st.text.trim(), photo: st.photo, meta: st.meta })) {
+      stored = true;
+      if (bigId) keepOnly(bigId);
+      markUnsent();
+    }
     const sm = st.meta.sum;
     note.hidden = true; // 여러 장 사진은 날짜 안내도 띄우지 않아요(사진만 보여요)
     note.className = "year-note" + (sm.otherYear ? " warn" : "");
@@ -247,6 +280,21 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
     track("data_photos");
     showResult();
   };
+  // 넣어 둔 사진에서 한 장 빼기. 영상용 큰 사진 묶음도 같은 자리를 같이 빼요(editPhotos). 사진첩 원본은 그대로예요
+  async function removePhoto(i) {
+    if (busy) return toast("사진 읽는 중이에요. 다 읽은 뒤에 다시 해 주세요");
+    busy = true;
+    const r = await editPhotos({ remove: i }).finally(() => { busy = false; });
+    if (r.error) return toast(r.error);
+    if (!r.ok) return;
+    const it = dataItem(key);
+    st.photo = it.photo; st.meta = it.meta; st.rep = it.meta.rep || 0;
+    if (st.files) st.files.splice(i, 1);
+    markUnsent();
+    track("data_photo_del");
+    toast("사진을 뺐어요. 사진첩 원본은 그대로예요");
+    showZone(); showResult();
+  }
   // 대표 사진(첫 번째, 카드·방 미리보기에 써요): 이번에 고른 원본이 있으면 크게 다시 줄이고, 없으면(이미 저장된 것) 작은 사진을 그대로 써요
   async function setRep(i, first) {
     const ps = st.meta && st.meta.photos;
@@ -254,9 +302,11 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
     st.rep = i;
     try { st.photo = st.files && st.files[i] ? await shrinkPhoto(st.files[i], { side: 640, bytes: 240_000 }) : ps[i].src; } catch { st.photo = ps[i].src; }
     st.meta = { ...st.meta, rep: i };
-    imageZone.show({ title: "다른 사진으로 다시 고르기", hint: `사진 ${ps.length}장 · 최대 ${MAX_PHOTOS}장까지 골라요`, img: st.photo });
+    showZone();
     if (!first) { if (stored && !st.files) { saveItem(key, { text: st.text, photo: st.photo, meta: st.meta }); if (onSaved) onSaved(dataItem(key)); } showResult(); }
   }
+  // 사진을 넣어 둔 뒤의 사진 칸: 누르면 더 골라 뒤에 이어 붙여요
+  const showZone = () => imageZone.show({ title: "사진 더 고르기", hint: `넣어 둔 사진 ${st.meta.photos.length}장 · 최대 ${MAX_PHOTOS}장까지 넣어요`, img: st.photo });
   const imageZone = dropZone({
     title: isPhoto ? `사진첩에서 고르기 (최대 ${MAX_PHOTOS}장)` : "캡처 올리기", accept: "image/*", ico: icon.photo(30), multiple: isPhoto,
     hint: isPhoto ? "찍은 날짜·시간·장소를 이 폰 안에서 정리해 드려요" : "",
@@ -278,7 +328,7 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
       } catch (x) { toast(x.message || "사진을 열지 못했어요"); }
     },
   });
-  if (st.photo) imageZone.show({ title: isPhoto ? "다른 사진으로 다시 고르기" : "다른 걸로 바꾸기", hint: st.meta && st.meta.photos ? `넣어 둔 사진 ${st.meta.photos.length}장 · 최대 ${MAX_PHOTOS}장까지 골라요` : "넣어 둔 사진", img: st.photo });
+  if (st.photo) { if (isPhoto && st.meta && Array.isArray(st.meta.photos)) showZone(); else imageZone.show({ title: isPhoto ? "다른 사진으로 다시 고르기" : "다른 걸로 바꾸기", hint: "넣어 둔 사진", img: st.photo }); }
   if (st.meta && Number.isInteger(st.meta.rep)) st.rep = st.meta.rep;
 
   const fileBox = src.kind === "kakao" ? kakaoBox(st, showResult) : src.kind === "ics" ? icsBox(st, showResult) : src.kind === "ai" ? aiExportBox(st, showResult) : null;
@@ -372,7 +422,7 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
       }
       keepOnly(st.meta.bigId);
       track("data_load");
-      s.close();
+      unsent = false; s.close();
       if (onSaved) onSaved(dataItem(key));
       toast(ps.length >= MIN_PHOTOS ? `사진 ${ps.length}장을 저장했어요. 영상용 사진도 다 들어 있어요` : `사진 ${ps.length}장을 저장했어요. Recap 영상에는 ${MIN_PHOTOS}장 이상 필요해요`, 3200);
       setTimeout(maybeAskAuto, 450);
@@ -430,12 +480,13 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
 }
 
 // 불러온 사진들: 작은 사진 목록 + 언제 · 몇 시쯤 · 어디서 (한 장만 고르지 않고, 고른 사진 전체가 내 데이터예요)
-function photosCard(m) {
+function photosCard(m, onRemove = null) {
   // 불러온 사진은 사진만 보여 줘요. 언제·몇 시쯤·어디서 정리는 화면에 띄우지 않고(meta.sum 으로만 남겨) 릴스에 써요
   return h("div", { class: "tk ph-sum" },
     h("ol", { class: "ph-grid", "aria-label": `불러온 사진 ${m.photos.length}장` }, m.photos.map((p, i) => {
       const line = photoLine(p);
-      return h("li", { class: "ph-pick ph-thumb", title: line }, h("img", { src: p.src, alt: `${i + 1}번째 사진${line ? `, ${line}` : ""}` }));
+      return h("li", { class: "ph-pick ph-thumb", title: line }, h("img", { src: p.src, alt: `${i + 1}번째 사진${line ? `, ${line}` : ""}` }),
+        onRemove && m.photos.length > 1 ? h("button", { type: "button", class: "ph-x", "aria-label": `${i + 1}번째 사진 빼기`, onclick: () => onRemove(i) }, icon.close(12)) : null);
     })));
 }
 
