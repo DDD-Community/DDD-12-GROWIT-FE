@@ -351,7 +351,7 @@ export function reelsView(o) {
       4: ["다 됐다! 보러 가자"],
     };
     const bubble = h("p", { class: "rlp-say", "aria-live": "polite" }, "나를 눌러 봐! 눈송이도 잡아 줘");
-    const pet = h("button", { type: "button", class: "rlp-pet", "data-rapid": "", "aria-label": "그로롱 누르기" }, h("img", { src: "/recap/img/grorong/grorong-3d.png", alt: "", draggable: "false" }));
+    const pet = h("button", { type: "button", class: "rlp-pet", "data-rapid": "", "aria-label": "그로롱 누르기" }, h("img", { src: "/recap/img/grorong/grorong-3d.webp", alt: "", draggable: "false" }));
     const count = h("span", { class: "rlp-count" }, "");
     const field = h("div", { class: "rlp-field", "aria-hidden": "true" });
     const say = (t) => { bubble.textContent = t; bubble.classList.remove("pop"); void bubble.offsetWidth; bubble.classList.add("pop"); };

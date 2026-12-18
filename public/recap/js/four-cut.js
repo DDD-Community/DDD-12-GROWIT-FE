@@ -75,7 +75,7 @@ function snow(g, color) {
 export async function drawFourCut(o) {
   const t = FOUR_CUT_THEMES[o.theme] || FOUR_CUT_THEMES.xmas; // 기본: 크리스마스 틀
   const cuts = (o.cuts || []).slice(0, 4);
-  const [, imgs, grorong] = await Promise.all([ready(), Promise.all(cuts.map(sceneImage)), loadImg("/recap/img/grorong/grorong-3d.png")]);
+  const [, imgs, grorong] = await Promise.all([ready(), Promise.all(cuts.map(sceneImage)), loadImg("/recap/img/grorong/grorong-3d.webp")]);
 
   const c = document.createElement("canvas");
   c.width = W * SCALE; c.height = H * SCALE;

@@ -11,7 +11,7 @@ const KST = { timeZone: "Asia/Seoul" };
 const dayLabel = (iso) => new Date(iso).toLocaleDateString("ko-KR", { month: "long", day: "numeric", ...KST });
 const meetLabel = (iso) => new Date(iso).toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short", ...KST });
 const FACE = "/recap/img/grorong/ai-card-face.png";
-const WAVE = "/recap/img/grorong/grorong-3d.png";
+const WAVE = "/recap/img/grorong/grorong-3d.webp";
 const dateLine = (iso) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", ...KST }).formatToParts(new Date(iso)).map((x) => [x.type, x.value])); return `${p.year}. ${p.month}. ${p.day}`; };
 
 /* 편지지 꾸밈: 타자기·명조·손글씨 글꼴(처음 열 때 한 번만 불러요) · 클립 사진 */
