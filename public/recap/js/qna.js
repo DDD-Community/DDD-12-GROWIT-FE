@@ -499,10 +499,13 @@ export function qnaView({ onBack, onHatch, onAi, onHome, onAnswer, only = "", fl
         // 비어 있는 선택 문항(사주)은 여기서 바로 답하러 가요
         if (!a && qa.optional && onAnswerOne) return h("li", {}, h("span", {}, LABEL[qa.id]),
           h("button", { type: "button", class: "qna-sum-go", onclick: () => onAnswerOne(qa.id) }, "생일 넣고 운세 보기 ›"));
-        return h("li", {}, h("span", {}, LABEL[qa.id]), h("div", { class: "qna-sum-a" }, h("b", {}, answerLine(qa, a) || "—"), whyOf(qa.id)));
-      }))].filter(Boolean));
+        // 답마다 「고치기」: 잘못 고른 답을 그 자리에서 한 문항만 다시 골라요(데모데이 피드백 #65 · 고치기 안내 부족)
+        return h("li", {}, h("span", {}, LABEL[qa.id]), h("div", { class: "qna-sum-a" }, h("b", {}, answerLine(qa, a) || "—"), whyOf(qa.id),
+          a && onAnswerOne ? h("button", { type: "button", class: "qna-sum-edit", "aria-label": `${LABEL[qa.id]} 답 고치기`, onclick: () => onAnswerOne(qa.id) }, "고치기") : null));
+      })),
+      h("p", { class: "qna-edit-hint" }, "답은 언제든 고칠 수 있어요. 나중에는 아래 탭 My에서 고쳐요.")].filter(Boolean));
     next.className = "btn lg primary block ai-glow qna-next";
-    next.replaceChildren(h("img", { class: "egg-pop-face", src: "/recap/img/grorong/face-mini.png", alt: "", width: "28", height: "24" }), "그로롱 AI와 함께 데이터 더 불러오기");
+    next.replaceChildren(h("img", { class: "egg-pop-face", src: "/recap/img/grorong/face-mini.png", alt: "", width: "28", height: "24" }), "사진 · 리캡 넣고 Recap 만들기");
     // 이름을 써 놓고 저장을 안 눌렀어도, 다음으로 넘어갈 때 저장해요
     next.onclick = () => { saveNick(); onAi && onAi(); };
     foot.hidden = false;

@@ -88,7 +88,7 @@ export const METHODS = {
   ],
   health: [
     { how: "linksoon", soon: true, label: "🔗 러닝 앱 기록 링크 (준비 중)", steps: ["나이키 런 클럽·스트라바의 연간 기록 공유 링크 읽기는 아직 준비 중이에요.", "웹·웹앱은 건강 앱을 직접 읽을 수 없어서, 지금은 올해 합계 화면 캡처가 가장 빨라요."] },
-    { how: "file", label: "📸 올해 걸음 수 화면 캡처 넣기", steps: ["아이폰 건강 앱: 걸음 → 위에서 '년' · 삼성 헬스: 걸음 수 → '연' · 나이키 런 클럽: 올해 합계 화면을 캡처해서 넣어요.", "아이폰 단축어·삼성 헬스 파일로 받는 방법은 아직 준비 중이에요."] },
+    { how: "file", label: "📸 올해 걸음 수 화면 캡처 넣기", steps: ["아이폰 건강 앱: 걸음 → 위에서 '년' · 삼성 헬스: 걸음 수 → '연' · 나이키 런 클럽: 올해 합계 화면을 캡처해서 넣어요."] },
     { how: "ask", label: "🤖 내 AI에 캡처 보여 주기", steps: ["건강·운동 앱의 올해 합계 화면 캡처를 내 AI에 올리고 아래 질문을 보내요.", "받은 답을 여기에 붙여 넣어요."],
       q: `첨부한 건강·운동 앱 화면을 보고, 2026년에 내 몸이 한 일을 숫자와 함께 한 줄로 정리해 줘(예: 하루 평균 6,800보 · 러닝 42번). ${LINES}` },
   ],
@@ -118,17 +118,18 @@ export const CONNECT = {
 };
 const QUIZ = { how: "quiz", label: "💬 질문에 버튼으로 답하기" };
 // 사진은 진짜 사진이 있어야 영상을 만들 수 있어서 「질문에 버튼으로 답하기」를 빼요(답하면 불러온 사진이 글 한 줄로 바뀌어 버렸어요)
-export const methodsOf = (key, app) => [...(METHODS[key] || []).filter((m) => !app || !m.app || m.app === app), ...(key === "photo" ? [] : [QUIZ])];
+// 아직 못 하는 방법(soon)은 화면에 띄우지 않아요(12/19 다원님: "준비중인건 표출하지마")
+export const methodsOf = (key, app) => [...(METHODS[key] || []).filter((m) => !m.soon && (!app || !m.app || m.app === app)), ...(key === "photo" ? [] : [QUIZ])];
 
 export const ORDER = ["photo", "music", "kakao", "calendar", "health", "ai", "watch"];
 // 12/3 회의: 데이터 불러오기는 "사진"과 "다른 앱에서 만든 리캡 링크" 두 가지로 좁혔어요.
 // 이 두 개(필수)를 먼저 모으고, 둘 다 모으면 나머지는 원할 때만 더 모아요(선택).
 export const REQUIRED = ["photo", "music"];
 const REQ = {
-  photo: { label: "📷 올해 사진", sub: "사진첩에서 최대 10장", how: "file", name: "올해 사진",
+  photo: { label: "📷 올해 사진 넣기", sub: "사진첩에서 3~10장", how: "file", name: "올해 사진",
     lead: "사진첩에서 올해 기억에 남는 사진을 최대 10장 골라 주세요. 언제·몇 시쯤·어디서 찍었는지 제가 정리해 드릴게요." },
-  music: { label: "🔗 다른 앱 리캡 링크", sub: "유튜브 뮤직 리캡 · 다른 앱은 준비 중", how: "link", name: "리캡 링크",
-    lead: "다른 앱에서 만든 2026 리캡 링크를 붙여 넣어 주세요. 지금은 유튜브 뮤직 리캡을 바로 읽을 수 있고, 스포티파이·인스타그램 같은 다른 앱 링크는 준비 중이에요." },
+  music: { label: "🔗 리캡 링크 넣기", sub: "유튜브 뮤직 2026 Recap · 넣으면 올해의 노래를 골라요", how: "link", name: "리캡 링크",
+    lead: "유튜브 뮤직에서 만든 2026 Recap 링크를 붙여 넣어 주세요." },
 };
 const reqLeft = (filled) => REQUIRED.filter((k) => !filled.includes(k));
 // 모은 데이터(내 데이터 items) → 모은 곳 목록. 필수 두 개는 Recap(영상)을 만들 수 있을 때만 모은 걸로 쳐요
@@ -146,6 +147,26 @@ const OPTIONAL = ORDER.filter((k) => !REQUIRED.includes(k));
 const homeChip = { label: "🏠 내 방 보러 가기", value: "home" };
 // 필수(사진 · 리캡 링크)를 다 모으면 내 방 대신 나의 Recap 보기를 먼저 권해요
 const recapChip = { label: "🎬 나의 Recap 보기", value: "recap" };
+const makeChip = { label: "🎬 Recap 만들기", sub: "5개 질문을 안 했으면 질문부터 이어서 해요", value: "recap" };
+// 올해의 노래는 저장한 뒤에도 다시 고를 수 있어요(데모데이 피드백 #65). 저장해 둔 링크의 곡 목록은 화면이 꺼내 와요
+export const songChip = { label: "🎵 올해의 노래 바꾸기", value: "song" };
+const moreChip = { label: "다른 데이터도 더 모으기", value: "more-data", quiet: true };
+const doneChips = [makeChip, songChip, moreChip];
+// Recap 에 들어가는 세 가지(홈 「나의 recap 보기」 팝업 · app.js recapReady 와 같은 기준): 올해 사진 · 리캡 링크(올해의 노래) · 5개 질문 답.
+//   12/19 다원님: 첫 화면에서 무엇을 넣어야 하는지 위쪽 표시 대신 그로롱이 말로 알려 주기. 리캡 링크와 올해의 노래는 한 단계로
+export const RECAP_NEEDS = [
+  { key: "photo", title: "올해 사진 3~10장", desc: "사진첩에서 기억에 남는 순간을 골라요. Recap 영상의 장면이 돼요." },
+  { key: "music", title: "유튜브 뮤직 리캡 링크", desc: "유튜브 뮤직 앱의 '2026 Recap' 재생목록 링크예요. 넣으면 많이 들은 곡 중에서 올해의 노래를 골라요." },
+  { key: "qna", title: "5개 질문 답", desc: "올해의 한 단어, 좋았던 경험처럼 올해를 돌아보는 질문이에요." },
+];
+const qnaChip = { label: "💬 5개 질문 답하기", sub: "올해를 돌아보는 질문 5개", value: "qna" };
+// 아직 안 넣은 것(사진 → 리캡 링크 → 5개 질문 순서). qna 는 화면이 알려 줘요(false 면 아직 안 함)
+const needsOf = (state) => [...reqLeft(state.filled), ...(state.qna === false ? ["qna"] : [])];
+const nextChips = (state) => { const n = needsOf(state); return n[0] === "qna" ? [qnaChip] : pickChips(state.filled); };
+// 다 넣었을 때: 5개 질문이 남았으면 그것부터, 아니면 Recap 만들기
+const doneMsgs = (state) => state.qna === false ? ["사진과 리캡 링크를 다 넣었어요.", "이제 5개 질문만 답하면 Recap을 만들 수 있어요."] : ["사진과 리캡 링크를 다 넣었어요. 이제 Recap을 만들 수 있어요!"];
+const doneChipsOf = (state) => state.qna === false ? [qnaChip, songChip, moreChip] : doneChips;
+const nextLine = (need) => need[0] === "qna" ? "이제 5개 질문만 답하면 Recap을 만들 수 있어요." : need[0] === "photo" ? "먼저 올해 사진부터 넣어 볼까요?" : "올해 사진은 다 넣었어요. 다음은 리캡 링크예요. 링크를 넣으면 올해 많이 들은 곡 중에서 올해의 노래를 바로 골라요.";
 export const RECAP_NOTE = ["이제 나의 Recap을 확인할 수 있어요.", `Recap은 하루 ${REELS_PER_DAY}개까지 만들 수 있어요. 다른 데이터를 더 불러오면 내 Recap 내용이 달라져요.`];
 export const EASY = ["music", "watch", "health", "photo", "calendar", "ai", "kakao"]; // 버튼 두 번이면 끝나는 순서
 
@@ -173,11 +194,13 @@ const pickChipsOf = (k) => TOPICS[k].vars ? Object.entries(TOPICS[k].vars).map((
 const face = (key, app) => ({ ...TOPICS[key], ...((TOPICS[key].vars && TOPICS[key].vars[app]) || {}) });
 // 받침에 맞는 조사: "노래"를 / "한 장"을
 const ieyo = (w) => { const c = String(w).trim().slice(-1).charCodeAt(0); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? "이에요" : "예요"; };
+// "로"/"으로": 받침이 없거나 ㄹ 받침이면 "로"
+const josaRo = (w) => { const c = String(w).trim().slice(-1).charCodeAt(0); if (c < 0xac00 || c > 0xd7a3) return "(으)로"; const j = (c - 0xac00) % 28; return !j || j === 8 ? "로" : "으로"; };
 const eul = (w) => { const c = String(w).trim().slice(-1).charCodeAt(0); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? "을" : "를"; };
 // 무엇부터 모을지: 필수(사진·리캡 링크)가 남았으면 그것만. 다 모았으면 내 방 + 선택 데이터(최대 4개) + 한 번에
 function pickChips(filled) {
   const need = reqLeft(filled);
-  if (need.length) return need.map(reqChip);
+  if (need.length) return [reqChip(need[0])]; // 데모데이 피드백 #66: 한 번에 하나씩, 사진 → 리캡 링크 → 올해의 노래 순서로
   const rest = left(filled, OPTIONAL);
   if (!rest.length) return [recapChip];
   return [recapChip, ...rest.slice(0, 4).flatMap(pickChipsOf), { label: "📄 내 AI가 만든 파일로 한 번에", value: "all" }]; // 필수를 다 모았으니 나의 Recap 보기가 먼저, 나머지는 선택
@@ -187,18 +210,20 @@ const out = (state, o = {}) => ({ state, messages: [], chips: [], card: null, pr
 // 넣어 둔 사진은 있는데 영상용 사진이 없을 때(redo = 그 사진 장수) 그로롱이 다시 고르라고 알려 줘요
 export const redoLine = (n) => `넣어 둔 사진 ${n}장은 영상용 사진이 저장되지 않아서 Recap을 만들 수 없어요. 사진첩에서 같은 사진을 한 번 더 골라 주세요.`;
 const REDO_HOW = "사진첩이 열리면 「다른 사진으로 다시 고르기」로 사진을 고르고, 아래 「저장하기」를 눌러 주세요.";
-export function greet(filled = [], { redo = 0 } = {}) {
+export function greet(filled = [], { redo = 0, qna = true } = {}) {
   const f = filled.filter((k) => TOPICS[k]);
-  const state = { step: "pick", key: null, qi: 0, answers: [], filled: f, more: 0, pasted: null, redo: f.includes("photo") ? 0 : redo | 0 };
+  const state = { step: "pick", key: null, qi: 0, answers: [], filled: f, more: 0, pasted: null, redo: f.includes("photo") ? 0 : redo | 0, qna: !!qna };
   if (state.redo) return out(state, { messages: [redoLine(state.redo), "어떤 것부터 할까요?"], chips: pickChips(f) });
   if (f.length >= TOTAL) return out(state, { messages: ["벌써 7곳을 다 모았어요! 고치고 싶은 데이터가 있으면 골라 주세요."], chips: [recapChip, ...ORDER.slice(0, 4).map(pickChip)] });
-  const need = reqLeft(f);
-  if (need.length) {
-    const hello = need.length < REQUIRED.length ? `필수 ${REQUIRED.length}개 중 ${REQUIRED.length - need.length}개를 모았어요. 남은 ${REQ[need[0]].name}만 모으면 돼요!`
-      : "안녕하세요, 그로롱 AI예요! 먼저 두 가지만 모아 볼게요. 올해 사진, 그리고 다른 앱에서 만든 리캡 링크예요.";
-    return out(state, { messages: [hello, "어떤 것부터 할까요?"], chips: pickChips(f) });
+  const need = needsOf(state);
+  const needs = RECAP_NEEDS.map((n) => ({ ...n, done: !need.includes(n.key) }));
+  if (reqLeft(f).length) {
+    const left = need.length;
+    const hello = reqLeft(f).length === REQUIRED.length ? "안녕하세요, 그로롱 AI예요! Recap을 만들려면 이 세 가지가 필요해요."
+      : `다시 왔네요! Recap에 필요한 세 가지 중 ${RECAP_NEEDS.length - left}가지를 넣었어요.`;
+    return out(state, { messages: [hello, nextLine(need)], needs, chips: nextChips(state), lead: true });
   }
-  return out(state, { messages: [RECAP_NOTE[1]], chips: pickChips(f) }); // 시작 화면엔 큰 제목 한 줄만(위에 회색 안내를 또 쓰면 같은 말이 두 번 보여요)
+  return out(state, { messages: state.qna === false ? [doneMsgs(state).join(" ")] : doneMsgs(state), chips: doneChipsOf(state), lead: true });
 }
 
 // 데이터를 고르면 먼저 "어떻게 불러올지"를 물어요(노션에서 정한 방식 순서 + 버튼으로 답하기)
@@ -221,7 +246,7 @@ function startQuiz(state) {
 // 하던 일을 그만두는 버튼은 추천 답변이 아니에요: quiet 로 표시해서 화면이 작은 글자 줄로 따로 보여 줘요(눌러서 이탈하지 않게)
 const otherWays = [{ label: "다른 방법으로", value: "ways", quiet: true }, { label: "다른 데이터 고르기", value: "back", quiet: true }];
 // 붙여 넣기를 기다리는 단계의 추천 답변: 하던 일을 이어 가게 돕는 버튼만 둬요. clip 은 화면이 클립보드를 읽어 대신 붙여 넣어요
-const linkChips = [{ label: "📋 복사한 링크 붙여 넣기", value: "clip" }, { label: "링크는 어디서 복사해요?", value: "linkhelp" }, ...otherWays];
+const linkChips = [{ label: "📋 복사한 링크 붙여 넣기", value: "clip" }, { label: "링크는 어디서 복사해요?", value: "linkhelp" }, { label: "링크 없이 기본 음악으로", value: "nolink", quiet: true }, ...otherWays];
 const pasteChip = { label: "📋 복사한 답 붙여 넣기", value: "clip" };
 function startMethod(state, how) {
   const m = methodsOf(state.key, state.app).find((x) => x.how === how);
@@ -236,11 +261,11 @@ function startMethod(state, how) {
 export const findUrl = (text) => (String(text || "").match(/https?:\/\/[^\s<>"']+/) || [null])[0];
 const isRecapLink = (url) => /^https?:\/\/(music\.|www\.|m\.)?youtube\.com\/.*[?&]list=[\w-]{10,}/.test(url);
 function gotLink(state, url) {
-  if (!isRecapLink(url)) return out(state, { messages: ["아직은 유튜브 뮤직 리캡 링크만 읽을 수 있어요. 인스타그램·나이키 런 클럽 같은 다른 링크는 준비 중이에요."], chips: TOPICS[state.key] ? otherWays : pickChips(state.filled) });
+  if (!isRecapLink(url)) return out(state, { messages: ["유튜브 뮤직 2026 Recap 재생목록 링크를 붙여 넣어 주세요. 다른 링크는 읽을 수 없어요."], chips: TOPICS[state.key] ? otherWays : pickChips(state.filled) });
   return out({ ...state, step: "link", key: "music", answers: [], pasted: null, linkUrl: url.slice(0, 500) }, { action: { link: url } });
 }
 // 서버가 읽어 온 리캡: 앞쪽 곡(많이 들은 순)과 가장 많이 나온 가수를 후보로 보여 줘요
-export function linkResult(state, data) {
+export function linkResult(state, data, again) {
   const s = { ...state, key: "music", step: "link" };
   if (!data || data.error || !data.tracks || !data.tracks.length) return out(s, { messages: [(data && data.error) || "링크를 읽지 못했어요. 다시 붙여 넣어 주세요."], chips: linkChips });
   const safe = (u) => (/^https:\/\/i\.ytimg\.com\/vi\/[\w-]{11}\/hqdefault\.jpg$/.test(String(u || "")) ? u : ""); // 표지는 유튜브 그림 주소만 받아요
@@ -255,7 +280,8 @@ export function linkResult(state, data) {
   if (topLine) covers[topLine] = safe((rep || {}).cover);
   const pasted = topLine ? [topLine, ...songs] : songs;
   const link = { ...(state.linkUrl ? { url: state.linkUrl } : {}), title: data.title || "", total: data.total, tracks: data.tracks.slice(0, 10).map((t) => ({ ...t, cover: safe(t.cover) })), artists: (data.artists || []).slice(0, 5).map((a) => ({ name: String(a.name || "").slice(0, 40), n: a.n | 0, rep: a.rep && a.rep.title ? { title: String(a.rep.title).slice(0, 80), artist: String(a.rep.artist || "").slice(0, 40), cover: safe(a.rep.cover) } : null })) };
-  return showResult({ ...s, pasted, covers, via: "chat-link", link }, `"${data.title || "리캡"}"에서 ${data.total}곡을 읽었어요. 올해의 노래로 무엇을 남길까요?`, "링크에서 읽은 내 리캡이에요. 고른 한 줄과 상위 10곡만 이 기기에 저장해요.");
+  const lead = again ? "올해의 노래를 다시 골라 주세요. 많이 들은 순서예요." : `"${data.title || "리캡"}"에서 ${data.total}곡을 읽었어요! 이 중에서 올해의 노래를 골라 주세요. 맨 위가 가장 많이 들은 곡이에요.`;
+  return showResult({ ...s, pasted, covers, via: "chat-link", link }, lead, "링크에서 읽은 내 리캡이에요. 고른 한 줄과 상위 10곡만 이 기기에 저장해요.");
 }
 // 붙여 넣은 AI의 답: 줄마다 나눠 후보로 보여 줘요(번호·글머리표는 떼요). 한 줄이면 바로 저장해요
 export function splitAnswer(text) {
@@ -285,10 +311,14 @@ function saved(state, text, sim) {
   const need = reqLeft(filled);
   if (!counts) return out(s, { save, messages: ["저장했어요!", `다만 Recap 영상을 만들려면 ${REQ[key].name}${eul(REQ[key].name)} 꼭 넣어 주세요.`],
     chips: [reqChip(key), ...need.filter((k) => k !== key).map(reqChip), { label: "오늘은 여기까지", value: "stop", quiet: true }] });
-  if (need.length) return out(s, { save, messages: [`저장했어요! 필수 ${REQUIRED.length}개 중 ${REQUIRED.length - need.length}개를 모았어요.`, `다음은 ${REQ[need[0]].name}${ieyo(REQ[need[0]].name)}.`],
+  s.qna = state.qna;
+  if (need.length) return out(s, { save, messages: ["저장했어요!", nextLine(need)], lead: true,
     chips: [reqChip(need[0]), { label: "오늘은 여기까지", value: "stop", quiet: true }] });
-  if (REQUIRED.includes(key) && !state.filled.includes(key)) // 방금 필수 두 개를 다 모았어요
-    return out(s, { save, messages: ["저장했어요! 필수 데이터 2개를 다 모았어요 🎉", ...RECAP_NOTE], chips: pickChips(filled) });
+  if (REQUIRED.includes(key)) // 방금 필수를 다 모았거나(처음) 올해의 노래를 다시 골랐어요: 어느 쪽이든 Recap 만들기를 권해요
+    return out(s, { save, lead: true, chips: doneChipsOf(s), messages: state.filled.includes(key)
+      ? [`올해의 노래를 「${text}」${josaRo(text)} 바꿨어요.`, ...doneMsgs(s)]
+      : s.qna === false ? ["올해의 노래까지 골랐어요 🎉", "이제 5개 질문만 답하면 Recap을 만들 수 있어요. 노래는 나중에도 바꿀 수 있어요."]
+        : ["올해의 노래까지 골랐어요 🎉 이제 Recap을 만들 수 있어요.", "노래는 나중에도 바꿀 수 있어요."] });
   const rest = left(filled);
   if (!rest.length) return out({ ...s, step: "done" }, { save, messages: [`저장했어요! ${TOTAL}곳을 모두 모았어요 🎉`, ...RECAP_NOTE], chips: [recapChip, homeChip] });
   const next = left(filled, EASY)[0];
@@ -303,14 +333,26 @@ export function reply(state, input = {}) {
   const text = String(input.text || "").replace(/\s+/g, " ").trim().slice(0, 300);
   if (chip === "home") return out(state, { action: "home" });
   if (chip === "recap") return out(state, { action: "recap" });
+  if (chip === "qna") return out(state, { action: "qna" });
   const url = !chip && findUrl(input.text);
   if (url) return gotLink(state, url); // 어느 단계에서든 링크를 붙여 넣으면 읽어 봐요
-  if (state.step === "link" && chip === "linkhelp") return out(state, { messages: ["유튜브 뮤직 앱 → 홈 맨 위의 '2026 Recap'(또는 보관함 → 재생목록 → 2026 Recap)을 열어요.", "재생목록 화면에서 공유(↗) → '링크 복사'를 눌러요.", "여기로 돌아와 '복사한 링크 붙여 넣기'를 누르면 끝이에요. 리캡이 안 보이면 올해 재생 기록이 적은 계정일 수 있어요."], chips: linkChips });
+  if (state.step === "link" && chip === "linkhelp") return out(state, { guide: "yt", messages: ["유튜브 뮤직에서 이렇게 복사해요. 초록 테두리를 차례로 눌러요."], chips: linkChips });
+  if (chip === "nolink") return out({ ...state, step: "pick", key: null }, { messages: ["좋아요, 리캡 링크 없이 기본 음악으로 만들게요. 링크는 나중에 넣어도 돼요."], chips: [makeChip, { label: "🔗 리캡 링크 넣기", value: "req:music" }], lead: true });
+  if (chip === "more-data") return out({ ...state, step: "pick", key: null }, { messages: ["더 모으면 내 Recap 내용이 풍성해져요. 어떤 데이터를 더 모을까요?"], chips: pickChips(state.filled).filter((c) => c.value !== "recap") });
   if (chip === "clip") return out(state, { messages: ["입력창을 길게 눌러 붙여 넣어 주세요."], chips: state.step === "link" ? linkChips : [pasteChip, ...otherWays] }); // 화면이 클립보드를 못 읽었을 때만 여기로 와요
   if (state.step === "link" && !chip) return out(state, { messages: ["리캡 재생목록의 링크(https://…)를 붙여 넣어 주세요."], chips: linkChips });
   if (chip === "all") return out(state, { messages: ["내 AI에게 한 번에 물어보는 방법을 열어 드릴게요."], action: "aiFile", chips: pickChips(state.filled) });
   if (chip === "stop") return out({ ...state, step: "pick" }, { messages: ["좋아요, 오늘은 여기까지! 언제든 다시 불러 주세요롱."], chips: [{ label: "🏠 내 방 보러 가기", value: "home" }, { label: "조금 더 모을래요", value: "resume" }] });
-  if (chip === "resume" || chip === "back") return out({ ...state, step: "pick", key: null }, { messages: ["어떤 앱의 데이터부터 모을까요?"], chips: pickChips(state.filled) });
+  if (chip === "resume" || chip === "back") {
+    const need = reqLeft(state.filled);
+    // 올해 사진이 아닐 수 있는 사진(찍은 날짜 없음 · 다른 해)이 섞였으면 알려 주고 다시 고를 수 있게 해요(데모데이 피드백 #67)
+    const odd = state.odd ? [`넣은 사진 중 ${state.odd}장은 찍은 날짜가 없거나 올해 사진이 아니에요. 캡처나 받은 이미지라면 빼고 다시 골라 주세요.`] : [];
+    const again = state.odd ? [{ label: "📷 사진 다시 고르기", value: "req:photo" }] : [];
+    const st = { ...state, step: "pick", key: null, odd: 0 };
+    if (need.length) return out(st, { messages: [...odd, nextLine(need)], chips: [...pickChips(state.filled), ...again], lead: true });
+    if (chip === "resume" && !state.filled.some((k) => !REQUIRED.includes(k))) return out(st, { messages: [...odd, ...doneMsgs(state)], chips: [...doneChipsOf(state).slice(0, 2), ...again, moreChip], lead: true });
+    return out(st, { messages: [...odd, "어떤 앱의 데이터부터 모을까요?"], chips: [...pickChips(state.filled), ...again] });
+  }
   if (chip.startsWith("req:") && REQ[chip.slice(4)]) { // 필수 데이터: 방식을 묻지 않고 바로 정한 방법(사진첩 · 리캡 링크)으로 가요
     const k = chip.slice(4), r = startMethod(startTopic(state, k).state, REQ[k].how);
     return { ...r, messages: [REQ[k].lead, ...r.messages.filter((m) => k !== "music" || !/^유튜브 뮤직 → 리캡/.test(m))] };

@@ -2,6 +2,7 @@
 //   · 카운트다운 카드(방 화면 「우리의 Recap」 위) + 「공개되면 알림 받기」(웹 푸시, api/room.js push_room)
 //   · 공개 팝업: 앱(홈)에 들어오거나 방에 들어왔을 때, 아직 안 본 공개가 있으면 한 번만. 「Recap 보러 가기」 → /r/<방>?recaps=1
 import { h, icon, toast, track } from "./dom.js";
+import { recapFetch } from "./growit-host.js";
 import { api, when } from "./api.js";
 import { deviceSub } from "./reels-notify.js";
 import { myPushPath, outSheet, homeSheet, calButton } from "./outside.js";
@@ -119,6 +120,9 @@ export function revealBanner(n, total) {
 function pushButton(v, onChange) {
   const on = !!(v.revealPush && v.revealPush.on);
   const btn = h("button", { type: "button", class: `btn sm ${on ? "ghost" : "secondary"} rv-push` }, icon.bell(14), on ? "공개 알림 켜짐" : "공개되면 알림 받기");
+  // 아직 알림을 받을 수 없는 곳(그로잇 앱 화면 안 · 알림 서버 키가 없을 때)에서는 버튼을 띄우지 않아요(12/19 다원님: "준비중인건 표출하지마")
+  if (!on && window.ReactNativeWebView) btn.hidden = true;
+  else if (!on) recapFetch("/api/push", { cache: "no-store" }).then((r) => { if (!r.ok) btn.hidden = true; }).catch(() => {});
   btn.addEventListener("click", async () => {
     btn.disabled = true;
     try {
@@ -133,7 +137,7 @@ function pushButton(v, onChange) {
         if (!d.sub) {
           btn.disabled = false;
           return toast({
-            off: "알림 서버를 준비하는 중이에요. 공개되면 앱에 들어올 때 팝업으로 알려 드려요",
+            off: "지금은 알림을 켤 수 없어요. 공개되면 앱에 들어올 때 팝업으로 알려 드려요",
             denied: "브라우저 알림이 꺼져 있어요. 설정에서 켜 주세요. 앱에 들어오면 팝업으로도 알려 드려요",
             unsupported: window.ReactNativeWebView // 그로잇 앱 화면 안: 홈 화면에 추가해도 웹 푸시를 못 받아요
               ? "앱 화면에서는 아직 공개 알림을 받을 수 없어요. 공개되면 방에 들어올 때 팝업으로 알려 드려요"
