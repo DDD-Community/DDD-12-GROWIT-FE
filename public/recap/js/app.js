@@ -100,22 +100,15 @@ function safetyCard() {
 }
 
 /* ---------- 시작 화면: 처음 온 사람에게 한 번 보여 주는 소개 ---------- */
-const LAND_AB = "growit-land-ab"; // 시작 화면 비교 토글(A·B)에서 고른 시안
 function start() {
   stopPoll(); view = null;
   document.title = "그로잇 회고 방 · 친한 친구들과 올해를 엔딩 크레딧으로";
   // 시작 화면(랜딩)은 그로롱(3D)으로 정했어요. 홈과 회고 방에서는 픽셀 그로롱이 나와요.
   // 시작 화면은 그로롱의 집(집 → 창 안 그로롱)이 기본이에요. 촛불은 ?v=a, 사무실은 ?v=c 로 봐요. 시안 고르는 버튼은 없어요(onVariant 없음)
-  // 맨 위 A/B 토글로 시작하기 연출을 비교해요: A = 그로롱의 집(b) · B = 책상 앞 그로롱(d). 고른 건 이 폰에 기억해요
-  const pick = ({ a: "a", c: "c", d: "d" })[new URLSearchParams(location.search).get("v")] || (lsGet(LAND_AB) === "d" ? "d" : "b");
+  // 시작하기 연출은 A안(그로롱의 집 → 창 안 침대 속 그로롱)으로 확정했어요(12/19 다원님). 비교 토글(A·B)은 뺐어요
+  const pick = ({ a: "a", c: "c" })[new URLSearchParams(location.search).get("v")] || "b";
   lazyScreen(() => import("./landing.js"), ({ landingView }) => $app.replaceChildren(landingView({
-    variant: pick, // ?v=a 촛불 · ?v=c 사무실 · ?v=d 책상
-    // 주소의 ?v= 가 고른 안을 계속 덮어쓰지 않게, 토글을 누르면 주소에서 v 를 빼고 다시 그려요
-    onVariant: (k) => {
-      try { localStorage.setItem(LAND_AB, k); } catch {}
-      const u = new URL(location.href); if (u.searchParams.has("v")) { u.searchParams.delete("v"); recapHistory.replaceState(history.state, "", u); }
-      start();
-    },
+    variant: pick, // ?v=a 촛불 · ?v=c 사무실(팀 확인용)
     // 시작하기를 누르면 그 자리에서 약관 동의 바텀시트가 올라와요(동의하면 튜토리얼로)
     // My › 「처음부터 다시 보기」(?again=1)로 왔으면 동의했어도 동의 · 튜토리얼부터 다시 봐요. 모은 데이터와 방은 그대로예요
     onStart: () => (hasConsent() && new URLSearchParams(location.search).get("again") !== "1" ? (lsSet(STARTED, "1"), go("/")) : termsSheet({ onAgree: () => { track("terms_agree"); onboarding(); } })),
@@ -491,7 +484,7 @@ function roomsView() {
     h("h2", { class: "rooms-section-title", id: "joined-rooms" }, "참여한 방"),
     h("ul", { class: "room-list" }, rooms.map(([id, s]) => roomRow(id, s, (st) => { todo += st.todo; tabBadge("rooms", todo); })))) : null;
   const main = h("main", { class: "home rooms-tab" },
-    h("section", { class: "home-head" }, h("p", { class: "sub" }, rooms.length ? `들어간 방 ${rooms.length}개 · ${QNA_HIDDEN ? "방마다 친구들과 Recap을 함께 열어 봐요" : "방마다 열린 카드에 답해요"}` : "친구들과 한 해를 돌아볼 방이에요")),
+    h("section", { class: "home-head" }, h("p", { class: "sub" }, rooms.length ? `들어간 방 ${rooms.length}개 · ${QNA_HIDDEN ? "모임마다 방이 하나예요. 친구들 Recap을 모아 보고, 3D 마을에서 서로의 집에 놀러 가요" : "방마다 열린 카드에 답해요"}` : "친구들과 한 해를 돌아볼 방이에요")),
     invitationSection, joinedSection, empty ? h("section", { class: "home-rooms" }, empty) : null);
   $app.replaceChildren(navEl, main, fab(true), tabBar("rooms"));
   setCta();
@@ -593,6 +586,7 @@ function aiChatPage() {
     look: myLook(),
     onBack: () => go(aiBack || "/"), onHome: () => go(aiBack || "/"),
     onRecap: () => openRecap(), // 나의 Recap 보기: 다 모였으면 릴스로, 아니면 안내 팝업
+    qnaDone, onQna: () => go("/?qna=1"), // Recap 에 필요한 5개 질문(대화 첫 화면에서 함께 알려 줘요)
     isReady: () => recapReady() && hasSongs((dataItem("music") || {}).meta?.link), // 필수 셋(음악 · 사진 · 5개 문답)을 다 모았는지
     // 방 미션(AI에게 물어본 것)에서 왔으면, 그 데이터를 모으는 대로 방 카드로 돌아가 답을 채워요
     onSaved: aiBack ? (key) => { if (key !== "ai") return; toast("답을 모았어요. 방으로 돌아가 카드에 넣을게요"); setTimeout(() => { if (location.search.includes("ai=1")) go(aiBack); }, 1400); } : undefined,
@@ -671,7 +665,7 @@ function openRecap() {
     // 사진은 있는데 영상용 큰 사진이 없으면(예전 버전에서 한 장이 너무 커서 빠졌어요) 한 번 더 골라 달라고 해요
     { key: "photo", label: !miss.includes("photos") && miss.includes("big") ? "사진첩 한 번 더 불러오기" : "사진첩 불러오기", sub: !miss.includes("photos") && miss.includes("big") ? "영상용 사진이 저장되지 않았어요" : "사진 3장 이상", ok: !miss.includes("photos") && !miss.includes("big") },
     // 음악은 선택: 안 골라도 기본 음악으로 만들어요. 막대 · n/2 는 꼭 필요한 것만 세요
-    { key: "music", label: "유튜브·스포티파이 기록 불러오기", ok: hasSongs((dataItem("music") || {}).meta?.link), opt: true },
+    { key: "music", label: "유튜브 뮤직 리캡 불러오기", ok: hasSongs((dataItem("music") || {}).meta?.link), opt: true },
   ];
   const need = items.filter((x) => !x.opt);
   const done = need.filter((x) => x.ok).length;
@@ -681,7 +675,8 @@ function openRecap() {
   document.querySelector(".recap-pop")?.remove();
   const close = () => { pop.classList.remove("open"); document.removeEventListener("keydown", onKey); setTimeout(() => pop.remove(), 220); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
-  const goNext = () => { close(); if (first.key === "qna") go("/?qna=1"); else { track("home_recap_ai"); go(`/?ai=1&pick=${first.key}`); } };
+  // 빠진 데이터는 대화에서 방법을 다시 묻지 않고 바로 사진첩 · 링크 붙여 넣기로 열어요(데모데이 피드백 #66)
+  const goNext = () => { close(); if (first.key === "qna") go("/?qna=1"); else { track("home_recap_ai"); go(`/?ai=1&need=${first.key}`); } };
   const pop = h("div", { class: "egg-pop recap-pop", onclick: (e) => { if (e.target === e.currentTarget) close(); } },
     h("div", { class: "egg-pop-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "recap-pop-t" },
       // 모은 정도: 3칸 막대(모은 칸은 채워져요) + 오른쪽에 n/3

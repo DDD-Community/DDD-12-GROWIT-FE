@@ -1091,8 +1091,6 @@ body:has(.landing.zoom.house) { background: #eccb95; }
 .landing.zoom.house .zoom-mark { left: 19%; top: 6%; }
 .landing.zoom.house .zoom-think { left: 68%; top: 3%; }
 .land-top { display: flex; align-items: center; justify-content: space-between; }
-.landing.zoom .land-ab { background: rgba(42, 21, 0, .12); }
-.landing.zoom .land-ab button[aria-pressed="false"] { color: rgba(42, 21, 0, .55); }
 
 /* 약관 동의 바텀시트(피그마 02-4): 시작 화면(밝은 A·B안) 위에 올라와도 늘 어두운 시트 */
 .sheet-back:has(.terms-sheet) { background: rgba(0,0,0,.6); }
@@ -1505,7 +1503,7 @@ main.aic { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
 .aic-prompt-btns { display: flex; flex-wrap: wrap; gap: var(--space-100); }
 .aic-prompt-btns .btn { height: 40px; }
 /* 추천 답변: 입력창 바로 위에 붙어 있어요(엄지가 닿는 자리). Button outline, 가장 권하는 것은 primary */
-.aic-quiet { display: flex; gap: var(--space-050); margin: var(--space-050) 0 0 calc(-1 * var(--space-100)); }
+.aic-quiet { display: flex; flex-wrap: wrap; gap: 0 var(--space-050); margin: var(--space-050) 0 0 calc(-1 * var(--space-100)); }
 .aic-quiet .btn { color: var(--text-tertiary); font-weight: 400; }
 /* 앱 버튼: 큰 글자(앱 종류) + 작은 글자(앱 이름들). 두 칸 격자 */
 .aic-sug:focus-visible, .aic-cand:focus-visible, .aic-send:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
@@ -1578,6 +1576,7 @@ main.aic { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
 /* 그로롱 AI 대화: 시작 화면 · 추천 답변(세로 알약) · 생각 중 반짝임 · 입력창 (레퍼런스의 배치 형식만 참고) */
 .aic-title { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.4; letter-spacing: -0.02em; }
 .aic-start { display: flex; flex-direction: column; gap: var(--space-050); padding: var(--space-150) 0 var(--space-100); animation: aicIn .3s ease-out both; }
+.aic-start-face { display: block; width: 88px; height: 88px; margin: 0 0 var(--space-050) -6px; object-fit: cover; object-position: 50% 58%; }
 .aic-start p { margin: 0; font-size: 14px; line-height: 1.43; color: var(--text-secondary); }
 .aic-start h1 { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.45; letter-spacing: -0.01em; color: var(--text-primary); }
 .aic-sugs { display: flex; flex-direction: column; gap: var(--space-100); padding: var(--space-050) 0; animation: aicIn .3s ease-out both; }
@@ -3111,96 +3110,6 @@ body:has(.landing.bd) { background: #a8cee9; }
 .landing.bd.pre { cursor: pointer; }
 .bd.pre .lb-rv { opacity: 0; translate: 0 16px; pointer-events: none; }
 .bd.revealing .lb-rv { transition: opacity .6s ease var(--d, 0ms), translate .8s cubic-bezier(.2, .8, .2, 1) var(--d, 0ms); }
-/* 시작하기 연출 비교 토글(A 그로롱의 집 · B 책상 앞 그로롱): 맨 위 가운데, 그림 위에 살짝 */
-.landing .land-ab-top { position: absolute; z-index: 20; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
-  background: rgba(21, 21, 21, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 2px 12px rgba(0, 0, 0, .15); }
-.landing .land-ab-top button[aria-pressed="false"] { color: rgba(255, 255, 255, .75); }
-/* 시작 화면 B: 책상 앞 그로롱(피그마 264:1961 → 271:2071). 판은 시안 390×690(상태 바 아래) 그대로 */
-.landing.dk { position: relative; height: 100vh; height: 100dvh; max-width: var(--max); margin: 0 auto; padding: 0; overflow: hidden; color: #09090b; background: #605c59; }
-body:has(.landing.dk) { background: #605c59; }
-.landing.dk.near { background: #d78c45; }
-body:has(.landing.dk.near) { background: #d78c45; } /* 다가가면 바깥(브라우저 아래 막대 쪽)도 주황으로 */
-.dk-room { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-.dk-stage { position: absolute; left: 50%; top: var(--dy, 0px); width: 390px; height: 690px; margin-left: -195px; transform-origin: 50% 0; transform: scale(var(--k, 1)); }
-.dk-stage > img { position: absolute; max-width: none; transform-origin: 0 0; }
-/* 넓게: image 648 칸(264:1966, 가운데 · y -43 · 437×776) 안 top 0.03% · h 99.94% → x -23 · y -42.77 · 437×775.53.
-   그림 전체가 흔들리면 화면이 떨려 보여서 가만히 둬요(두드리는 느낌은 그림 속 움직임 선으로) */
-.dk-wide { position: absolute; left: -23px; top: -42.77px; width: 437px; height: 775.53px; transform-origin: 0 0; }
-.dk-wide > img { position: absolute; max-width: none; }
-.dk-wide > img:first-child { inset: 0; width: 100%; height: 100%; }
-/* 팔 조각(넓은 그림 x 725 · y 1570 · 295×225 → 상자 x 195.57 · y 423.51 · 79.58×60.69). 팔 테두리를 따라 오렸고, 위쪽은 얼굴색을 10~16px 더 담아 눌려도 원래 윗선이 비치지 않아요.
-   팔꿈치(조각 268.3 · 76.7 = 90.95% · 34.09%)는 그대로 두고 손 쪽만 1.2~1.8° 내려 키보드를 눌러요(팔 전체가 닫힌 모양이라 세로로 누르면 팔꿈치 둘레가 어긋나 보여요).
-   빠르게 두세 번 → 잠깐 쉼 → 다시, 불규칙한 리듬이라 실제로 치는 것처럼 보여요. 그림 전체는 가만히 있어요 */
-.dk-paw { left: 195.57px; top: 423.51px; width: 79.58px; height: 60.69px; transform-origin: 90.95% 34.09%; }
-.dk.typing .dk-paw { animation: dk-tap .95s linear infinite; }
-/* 딴생각하는 눈(피그마 281:2211): 눈 없는 얼굴 조각(넓은 그림 x 596 · y 1416 · 320×110 → 상자 x 160.77 · y 381.97 · 86.32×29.67) 위에
-   두 눈(x 605.42 · y 1427 · 264×71 → 상자 x 163.31 · y 384.94 · 71.21×19.15)을 원래 눈 자리(+16.8 · +1.8 = +4.53px · +0.49px)에 두었다가 줌 도중 옆으로 옮겨요 */
-.dk-noeye { left: 160.77px; top: 381.97px; width: 86.32px; height: 29.67px; }
-.dk-pupils { left: 163.31px; top: 384.94px; width: 71.21px; height: 19.15px; transform: translate(4.53px, .49px); transition: transform 1.6s cubic-bezier(.45, 0, .3, 1); } /* 천천히 스르르(딴생각) */
-.dk.look .dk-pupils { transform: none; }
-@media (prefers-reduced-motion: reduce) { .dk-pupils { transition: none; } }
-@keyframes dk-tap {
-  0%, 14%, 30%, 58%, 72%, 86%, 100% { transform: none; }
-  6% { transform: rotate(-1.8deg); }
-  22% { transform: rotate(-1.4deg); }
-  64% { transform: rotate(-1.8deg); }
-  79% { transform: rotate(-1.2deg); }
-}
-/* 왼손(넓은 그림 x 330 · y 1432 · 172×95 → 상자 x 89.02 · y 386.29 · 46.4×25.63): 뚜껑 위로 보이는 반원 손을 위로 들었다 내려요.
-   아래로 갈수록 넓어지는 모양이라 들어 올려도 원래 손을 다 덮고, 뚜껑 윗선과 사이는 원래 손 아랫부분이 이어져 보여요(아래로 내리면 테두리가 비쳐서 위로만).
-   오른팔이 누르는 사이사이(11% · 38% · 86%)에 왼손이 올라가 양손을 번갈아 치는 것처럼 보여요 */
-.dk-paw-l { left: 89.02px; top: 386.29px; width: 46.4px; height: 25.63px; }
-.dk.typing .dk-paw-l { animation: dk-tap-l .95s linear infinite; }
-@keyframes dk-tap-l {
-  0%, 18%, 48%, 94%, 100% { transform: none; }
-  11% { transform: translateY(-8.4%); }
-  38% { transform: translateY(-6.3%); }
-  86% { transform: translateY(-7.4%); }
-}
-@media (prefers-reduced-motion: reduce) { .dk.typing .dk-paw, .dk.typing .dk-paw-l { animation: none; } }
-/* 타자를 멈추면(.still) 움직임 선이 스르르 사라져요. 선 자리만 바탕색(남색 창 · 초록 벽 · 주황 책상)으로 메운 덮개를 겹쳐요
-   왼쪽 x 392 · y 1212 · 92×102 → 상자 105.74 · 326.94 · 24.82×27.51 / 오른쪽 1108 · 1172 · 100×96 → 298.89 · 316.15 · 26.98×25.9 / 손 옆 870 · 1745 · 72×72 → 234.68 · 470.72 · 19.42×19.42 */
-.dk-calm { opacity: 0; transition: opacity .45s ease; }
-.dk.still .dk-calm { opacity: 1; }
-.dk-calm-l { left: 105.74px; top: 326.94px; width: 24.82px; height: 27.51px; }
-.dk-calm-r { left: 298.89px; top: 316.15px; width: 26.98px; height: 25.9px; }
-.dk-calm-p { left: 234.68px; top: 470.72px; width: 19.42px; height: 19.42px; }
-/* 책상 아랫부분(넓은 그림 y 1818 · 1620×778 → 상자 y 490.41 · 437×209.87): 다가간 시안처럼 앞 모서리 선 없이 주황으로 이어져요(아래 문구 뒤로 선이 비치지 않게) */
-.dk-front { left: 0; top: 490.41px; width: 437px; height: 209.87px; }
-/* 땀방울: 넓은 그림 x 936 · y 1289 · 66×97(아래 테두리까지) → 다가간 구도 판 x 255.43 · y 195.42 · 29.66×43.59(넓은 그림 0.4494배, 판 x −165.21 · y −383.86 자리).
-   다 다가간 뒤 위에서 톡 맺혀(커졌다 줄며) 10px 삐질 흘러내려 시안 자리에 멈춰요 */
-.dk-sweat { left: 255.43px; top: 195.42px; width: 29.66px; height: 43.59px; opacity: 0; transform-origin: 50% 35%; }
-.dk.wet .dk-sweat { opacity: 1; }
-.dk.sweating .dk-sweat { animation: dk-sweat 1.3s cubic-bezier(.3, 0, .3, 1) both; }
-@keyframes dk-sweat {
-  0% { opacity: 0; transform: translateY(-10px) scale(.2); }
-  16% { opacity: 1; transform: translateY(-10px) scale(1.14, 1.06); }
-  26% { transform: translateY(-10px) scale(.95, 1); }
-  34% { transform: translateY(-10px) scale(1); }
-  78% { transform: translateY(-1px) scale(.97, 1.07); }
-  90% { transform: translateY(1px) scale(1.02, .97); }
-  100% { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) { .dk.sweating .dk-sweat { animation: none; } }
-/* 눈 깜빡임: 눈 감은 조각(다가간 그림 x 596 · y 768 · 320×110 → 판 x 102.63 · y 252.48 · 143.81×49.43)을 잠깐 겹쳐요.
-   조각은 뜬 눈만 얼굴색으로 메우고 감은 눈 선을 얹었고, 나머지는 밑 그림과 같은 픽셀 + 가장자리 투명이라 이음이 안 보여요 */
-.dk-shut { left: 102.63px; top: 252.48px; width: 143.81px; height: 49.43px; opacity: 0; transition: opacity 60ms ease-out; }
-.dk.blink .dk-shut { opacity: 1; transition-duration: 45ms; }
-/* 아래 문구 바탕(249:1730): 투명 → 주황(#efa858, 31.229%) → 진한 주황(#d78b44), 높이 241. 문구 · 버튼이 올라오기 직전에 먼저 스르르 깔려요 */
-.dk-fade { position: absolute; left: 0; right: 0; bottom: 0; height: calc(241px + var(--safe-b)); z-index: 3; pointer-events: none; opacity: 0;
-  background: linear-gradient(180deg, rgba(239, 168, 88, 0) 0%, #efa858 31.229%, #d78b44 100%); }
-.dk:not(.pre) .dk-fade { opacity: 1; }
-.dk.revealing .dk-fade { transition: opacity .45s ease; }
-.dk .hb-bottom { bottom: calc(25px + var(--safe-b)); gap: 24px; }
-.dk-intro { z-index: 8; } /* 집 외관 덮개(.bd-intro)가 토글 아래 · 장면 위에 와요 */
-.dk .hb-copy { gap: 16px; }
-.dk .hb-title { gap: 8px; color: #1e2632; }
-.dk .hb-title .hb-sub { color: #09090b; }
-.dk .hb-start { background: #fff; color: #09090b; }
-.dk .hb-start:focus-visible { outline-color: #09090b; }
-.landing.dk.pre { cursor: pointer; }
-.dk.pre .lb-rv { opacity: 0; translate: 0 16px; pointer-events: none; }
-.dk.revealing .lb-rv { transition: opacity .5s ease calc(var(--d, 0ms) + 200ms), translate .65s cubic-bezier(.2, .8, .2, 1) calc(var(--d, 0ms) + 200ms); } /* 그라데이션이 먼저(0.2초 뒤부터 문구) */
 /* 모두의 편지 정리(그로롱): 친구들 사진 아래 한 통 */
 .lt-friends .lt-sum, .lt-friends .lt-sum-slot { margin-top: 26px; }
 
@@ -3284,3 +3193,47 @@ body:has(.landing.dk.near) { background: #d78c45; } /* 다가가면 바깥(브�
 .rv-cal-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 4px; }
 .rv-cal-note { margin: 0; font-size: 12px; text-align: center; }
 .rv-steps { margin: 0 0 var(--space-100); padding-left: 20px; line-height: 1.7; }
+
+/* 그로롱 AI 대화 첫 화면: Recap 에 필요한 세 가지(무엇을 어디서 넣는지) */
+.aic-needs { list-style: none; margin: 4px 0 6px; padding: 12px 14px; display: grid; gap: 10px; border-radius: var(--radius-2xl, 16px); background: var(--bg-surface-primary, #fff); box-shadow: var(--shadow-surface); }
+.aic-needs li { display: flex; gap: 10px; align-items: flex-start; }
+.aic-needs li > i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; font-style: normal; font-size: 12px; font-weight: 800; background: var(--text-primary, #09090b); color: var(--bg-surface-primary, #fff); }
+.aic-needs li.ok > i { background: var(--bg-fill-brand-primary, #bbf451); color: #09090b; }
+.aic-needs b { display: block; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--text-primary); }
+.aic-needs small { display: block; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.aic-needs li.ok b, .aic-needs li.ok small { color: var(--text-tertiary, #71717a); }
+.aic-need-done { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--text-brand, #3f6212); }
+/* 대화 말풍선 안의 그림 안내는 말풍선 폭을 다 써요 */
+.aic-bubble.aic-guide { max-width: none; flex: 1; padding: 12px; }
+/* 유튜브 뮤직 리캡 링크 찾는 길(그림 세 장). 실제 앱을 본뜬 그림이에요 */
+.yg-guide { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.yg-step { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.yg-phone { position: relative; aspect-ratio: 9 / 13; border-radius: 14px; padding: 8px 7px; background: #0f0f0f; color: #fff; overflow: hidden; display: flex; flex-direction: column; gap: 7px; }
+.yg-bar { display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; opacity: .9; white-space: nowrap; overflow: hidden; }
+.yg-logo { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #ff0033; box-shadow: inset 0 0 0 3px #ff0033, inset 0 0 0 4px #fff; }
+.yg-chips { display: flex; gap: 3px; }
+.yg-chips i { height: 9px; flex: 1; border-radius: 5px; background: #272727; }
+.yg-recap { display: flex; gap: 5px; align-items: center; padding: 5px; border-radius: 8px; background: #1f1f1f; }
+.yg-cover { flex: none; width: 24px; height: 24px; border-radius: 5px; background: linear-gradient(135deg, #f43f5e, #8b5cf6 55%, #22d3ee); }
+.yg-cover.lg { width: 58%; height: auto; aspect-ratio: 1; margin: 2px auto 0; border-radius: 8px; }
+.yg-lines { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.yg-lines b { font-size: 8.5px; white-space: nowrap; }
+.yg-lines i { height: 4px; width: 70%; border-radius: 2px; background: #3a3a3a; }
+.yg-head { display: flex; }
+.yg-actions { display: flex; justify-content: center; gap: 7px; margin-top: auto; padding-bottom: 6px; }
+.yg-ic { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #272727; font-style: normal; font-size: 11px; }
+.yg-ic svg { width: 12px; height: 12px; }
+.yg-sheet { margin-top: auto; border-radius: 10px 10px 4px 4px; background: #212121; padding: 7px 6px; display: flex; flex-direction: column; gap: 6px; }
+.yg-sheet > i { height: 5px; border-radius: 3px; background: #3a3a3a; }
+.yg-row { display: flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 700; padding: 4px 5px; border-radius: 6px; }
+.yg-row svg { width: 11px; height: 11px; flex: none; }
+.yg-hot { position: relative; box-shadow: 0 0 0 2px #a3e635, 0 0 12px rgba(163, 230, 53, .65); animation: yg-blink 1.6s ease-in-out infinite; }
+@keyframes yg-blink { 50% { box-shadow: 0 0 0 2px #a3e635, 0 0 2px rgba(163, 230, 53, .2); } }
+@media (prefers-reduced-motion: reduce) { .yg-hot { animation: none; } }
+.yg-cap { display: flex; flex-direction: column; gap: 3px; }
+.yg-cap b { font-size: 12.5px; line-height: 1.35; font-weight: 700; display: flex; gap: 4px; align-items: flex-start; }
+.yg-n { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; font-size: 10px; background: var(--text-primary); color: var(--bg-surface-primary, #fff); }
+.yg-cap small { font-size: 11.5px; line-height: 1.4; color: var(--text-secondary); }
+/* 문답 마친 화면: 답마다 고치기 · 고치는 곳 안내(데모데이 피드백 #65) */
+.qna-sum-edit { border: 0; background: none; padding: 2px 0 0; color: #4a7d0c; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.qna-edit-hint { margin: 8px 0 0; text-align: center; font-size: 12.5px; color: rgba(40, 44, 80, .62); }

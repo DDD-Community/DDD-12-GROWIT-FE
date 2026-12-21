@@ -5,7 +5,8 @@ import { recapFetch } from "./growit-host.js";
 //   · 진짜 데이터는 "파일로 직접 넣기"(기존 불러오기)나 "파일로 한 번에"(AI 파일)로 넣어요.
 // 배치는 레퍼런스(AI 검색 홈 → 선택지 → 결과, 음악 리캡 대화)의 형식만 참고했어요.
 import { h, icon, toast, track as hit } from "./dom.js";
-import { greet, reply, linkResult, filledOf, photoState, MIN_PHOTOS, TOPICS, TOTAL } from "./ai-chat-brain.js";
+import { greet, reply, linkResult, filledOf, photoState, MIN_PHOTOS, TOPICS, TOTAL, REQUIRED } from "./ai-chat-brain.js";
+import { ytGuide, oddCount } from "./chat-guide.js";
 import { myData, saveItem } from "./mydata.js";
 import { getBigSet } from "./photo-store.js";
 
@@ -30,7 +31,7 @@ async function redoCount() {
   return big && big.length === p.n ? 0 : p.n;
 }
 
-export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile, onSaved, isReady } = {}) {
+export function aiChatView({ look = 0, onBack, onHome, onRecap, onQna, qnaDone, onFile, onAiFile, onSaved, isReady } = {}) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
   // 말하는 쪽은 내 캐릭터가 아니라 AI 그로롱(초록 얼굴)이에요. 배경 없이 얼굴만
@@ -71,7 +72,7 @@ export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile
   const chipRow = (chips0, lead) => {
     const chips = ready() ? chips0.filter((c) => c.value !== "recap") : chips0; // 아래 「Recap 만들기」가 떠 있으면 같은 버튼을 또 두지 않아요
     if (!chips.length) return;
-    const go = (c) => { hit("ai_chat_chip"); if (c.value === "clip") return pasteClip(); say({ chip: c.value }, c.label); };
+    const go = (c) => { hit("ai_chat_chip"); if (c.value === "clip") return pasteClip(); if (c.value === "song") return songAgain(c.label); say({ chip: c.value }, c.label); };
     const btn = (c, i) => {
       const m = c.label.match(EMOJI), text = m ? c.label.slice(m[0].length) : c.label;
       return h("button", { type: "button", class: "aic-sug" + (lead && i === 0 ? " lead" : ""), onclick: () => go(c) },
@@ -97,6 +98,10 @@ export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile
       h("a", { class: "btn outline", href: "https://chatgpt.com/?q=" + encodeURIComponent(p.text), target: "_blank", rel: "noopener" }, "ChatGPT 열기"),
       h("a", { class: "btn outline", href: "https://claude.ai/new?q=" + encodeURIComponent(p.text), target: "_blank", rel: "noopener" }, "Claude 열기")),
     h("p", { class: "field-desc" }, "답을 받으면 아래 입력창에 붙여 넣어 주세요.")));
+  // Recap 에 필요한 세 가지: 무엇을 어디서 넣는지 한 줄씩(넣은 것은 체크)
+  const needList = (needs) => h("ol", { class: "aic-needs", "aria-label": "Recap에 필요한 세 가지" }, needs.map((n, i) => h("li", { class: n.done ? "ok" : "" },
+    h("i", { "aria-hidden": "true" }, n.done ? icon.check(11) : String(i + 1)),
+    h("div", {}, h("b", {}, n.title, n.done ? h("span", { class: "aic-need-done" }, "넣었어요") : null), h("small", {}, n.desc)))));
   async function typing(label, ms) {
     const el = add(h("div", { class: "aic-row bot first" }, face(30), h("p", { class: "aic-think", role: "status", "aria-label": label || "그로롱이 쓰는 중" }, label ? h("span", { class: "aic-shine" }, label) : h("i", { class: "aic-shine bar" }))));
     await wait(ms); el.remove();
@@ -112,17 +117,21 @@ export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile
     if (r.thinking) await typing(r.thinking, 1500); else if (r.messages.length && started) await typing("", 620);
     if (my !== turn || !log.isConnected) return;
     if (!started) { // 시작 화면: 인사와 질문을 큰 글로 두고, 아래에 추천 답변을 세로로 쌓아요
-      add(h("div", { class: "aic-start" }, r.messages.map((m, i) => h(i === r.messages.length - 1 ? "h1" : "p", {}, m))));
+      // 첫 화면에도 말하는 AI 그로롱을 보여 줘요(홈 AI 카드와 같은 그림 · 12/19 다원님 요청)
+      add(h("div", { class: "aic-start" }, h("img", { class: "aic-start-face", src: "/recap/img/grorong/ai-card-face.png", alt: "", "aria-hidden": "true", width: "88", height: "88" }),
+        r.messages.map((m, i) => h(i === r.messages.length - 1 ? "h1" : "p", {}, m)).flatMap((el, i) => (i === 0 && r.needs ? [el, needList(r.needs)] : [el]))));
     } else for (const [i, m] of r.messages.entries()) { if (i) await wait(380); bot(m, i === 0); }
     if (firstSave) { await wait(380); bot("🐣 첫 데이터를 넣었어요! 홈에 가면 알에서 깨어난 내 그로롱을 만날 수 있어요."); r = { ...r, chips: [{ label: "🏠 내 그로롱 만나러 가기", value: "home" }, ...r.chips] }; }
     if (r.prompt) { await wait(260); promptCard(r.prompt); input.placeholder = "내 AI의 답을 여기에 붙여 넣어요"; } else input.placeholder = state.step === "link" ? "리캡 링크를 여기에 붙여 넣어요" : "그로롱 AI에게 말하기";
+    if (r.guide === "yt") { await wait(260); add(h("div", { class: "aic-row bot" }, h("span", { class: "aic-face gap" }), h("div", { class: "aic-bubble aic-guide" }, ytGuide()))); }
     if (r.card) { await wait(260); card(r.card); }
     paintMake();
-    if (r.chips.length) chipRow(r.chips, !!r.save);
+    if (r.chips.length) chipRow(r.chips, !!r.save || !!r.lead);
     setTimeout(bottom, 360); // 카드·버튼이 다 나온 뒤 한 번 더 맨 아래로
     busy = false; form.classList.remove("is-busy");
     if (r.action === "home") return onHome && onHome();
     if (r.action === "recap") return onRecap ? onRecap() : onHome && onHome();
+    if (r.action === "qna") return onQna ? onQna() : onHome && onHome();
     if (r.action && r.action.link) { // 링크는 서버가 대신 읽어요(브라우저는 다른 사이트를 직접 못 읽어요)
       busy = true; form.classList.add("is-busy");
       const [data] = await Promise.all([
@@ -132,9 +141,18 @@ export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile
       hit(data && !data.error ? "data_link" : "data_link_fail");
       return show(linkResult(state, data));
     }
-    const back = async () => { const redo = await redoCount(); const filled = filledKeys().filter((k) => k !== "photo" || !redo); state = { ...state, filled, redo }; show(reply({ ...state, step: "pick", key: null }, { chip: "resume" })); };
+    const back = async (odd = 0) => { const redo = await redoCount(); const filled = filledKeys().filter((k) => k !== "photo" || !redo); state = { ...state, filled, redo, odd }; show(reply({ ...state, step: "pick", key: null }, { chip: "resume" })); };
     if (r.action === "aiFile" && onAiFile) setTimeout(() => onAiFile(() => { clearChips(); bot(`넣었어요! 지금 ${TOTAL}곳 중 ${filledKeys().length}곳이에요.`, true); back(); }), 500);
-    if (r.action && r.action.file && onFile) setTimeout(() => onFile(r.action.file, () => { clearChips(); bot(savedLine(r.action.file), true); back(); }), 500);
+    if (r.action && r.action.file && onFile) setTimeout(() => onFile(r.action.file, () => { clearChips(); bot(savedLine(r.action.file), true); back(r.action.file === "photo" ? oddCount(myData().items.photo) : 0); }), 500);
+  }
+  // 올해의 노래 다시 고르기: 저장해 둔 리캡 링크의 곡 목록으로 후보를 다시 보여 줘요(링크를 다시 읽지 않아요)
+  function songAgain(label) {
+    const L = ((myData().items.music || {}).meta || {}).link;
+    if (!L || !Array.isArray(L.tracks) || !L.tracks.length) return say({ chip: "req:music" }, label);
+    if (busy) return;
+    if (!started) { started = true; log.querySelector(".aic-start")?.remove(); }
+    clearChips(); me(label); hit("ai_chat_song_again");
+    show(linkResult({ ...state, linkUrl: L.url || "" }, { title: L.title, total: L.total || L.tracks.length, tracks: L.tracks, artists: L.artists || [] }, true));
   }
   function say(inp, label) {
     if (busy) return;
@@ -151,10 +169,13 @@ export function aiChatView({ look = 0, onBack, onHome, onRecap, onFile, onAiFile
     log, makeBtn, form,
     h("p", { class: "field-desc aic-foot" }, "그로롱 AI의 말은 대본이에요. 실제 AI는 아직 연결하지 않았어요."));
   hit("ai_chat_open");
-  const pickKey = new URLSearchParams(location.search).get("pick"); // 불러오기 창에서 왔으면 그 데이터부터 시작해요
+  const qs = new URLSearchParams(location.search);
+  const pickKey = qs.get("pick"); // 불러오기 창에서 왔으면 그 데이터부터 시작해요
+  const needKey = REQUIRED.includes(qs.get("need")) ? qs.get("need") : null; // 「나의 recap 보기」 팝업에서 왔으면 방법을 묻지 않고 바로 열어요
   queueMicrotask(async () => {
     const redo = await redoCount();
-    const g = greet(filledKeys().filter((k) => k !== "photo" || !redo), { redo });
+    const g = greet(filledKeys().filter((k) => k !== "photo" || !redo), { redo, qna: qnaDone ? !!qnaDone() : true });
+    if (needKey) { state = g.state; started = true; me(needKey === "photo" ? "📷 올해 사진 넣을래요" : "🔗 리캡 링크 넣을래요"); return show(reply(state, { chip: `req:${needKey}` })); }
     if (!pickKey || !TOPICS[pickKey]) return show(g);
     state = g.state; started = true;
     me(`${TOPICS[pickKey].emoji} ${TOPICS[pickKey].src} 데이터를 불러올래요`);
