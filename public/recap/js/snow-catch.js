@@ -1,8 +1,9 @@
 // 홈 눈송이 잡기: 홈 화면에 큰 눈송이가 가끔 내려와요. 눌러서 잡고, SNOW_GOAL 개를 모으면 Recap(릴스) 1회권을 받아요.
-// 잡은 수는 이 폰에만 세요. 서버는 1회권을 하루 한 장까지만 줘요(api/video.js ?snow=1). 1회권은 하루 한도를 다 쓴 뒤에 써요
+// 잡은 수는 이 폰에만 세요. 서버는 1회권을 기기마다 하루 한 장까지만 줘요(api/video.js ?snow=1). 1회권은 하루 한도를 다 쓴 뒤에 써요
 import { h, toast, track } from "./dom.js";
 import { REELS_PER_DAY } from "./video-input.js";
 import { recapFetch } from "./growit-host.js";
+import { deviceId } from "./device-id.js";
 
 export const SNOW_GOAL = 100;
 const KEY = "growit-snow-v1";
@@ -34,7 +35,7 @@ export function mountSnowCatch(main) {
     if (busy) return;
     busy = true;
     try {
-      const r = await recapFetch("/api/video?snow=1", { method: "POST" });
+      const r = await recapFetch(`/api/video?snow=1&device=${deviceId()}`, { method: "POST" });
       const d = await r.json().catch(() => ({}));
       if (r.ok) { n = 0; save(n); paint(); track("snow_ticket"); toast(`Recap 1회권을 받았어요! 하루 ${REELS_PER_DAY}개를 다 만든 뒤에 쓸 수 있어요`, 3200); }
       else if (r.status === 429) { doneDay = kstDay(); toast(DONE_MSG, 3600); }

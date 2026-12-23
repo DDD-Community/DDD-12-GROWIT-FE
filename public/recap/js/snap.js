@@ -79,6 +79,37 @@ export async function nodeToBlob(el, { scale = 2, foot = "", bg = "#ffffff" } = 
   return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("그림을 만들지 못했어요."))), "image/jpeg", 0.92));
 }
 
+/** 영상 주소 → at 초의 장면 한 장(JPG Blob). 영상 원래 크기로 찍어요. 못 찍거나 오래 걸리면 오류 */
+export async function videoFrame(url, at, timeoutMs = 8000) {
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto";
+  let timer = 0;
+  const failed = new Promise((_, no) => {
+    timer = setTimeout(() => no(new Error("장면을 찍는 데 너무 오래 걸려요.")), timeoutMs);
+    v.addEventListener("error", () => no(new Error("영상을 열지 못했어요.")), { once: true });
+  });
+  const on = (name) => new Promise((ok) => v.addEventListener(name, ok, { once: true }));
+  const grab = async () => {
+    const loaded = on("loadeddata");
+    v.src = url;
+    v.play().catch(() => {}); // iOS 는 한 번 틀어야 장면을 읽어요
+    await loaded;
+    v.pause();
+    if (!(v.duration > at)) throw new Error("영상이 너무 짧아요.");
+    // 옮기기 전 장면(실제 사진일 수 있어요)이 찍히지 않게, 화면에 나온 장면의 시각까지 확인해요
+    const shown = v.requestVideoFrameCallback
+      ? new Promise((ok) => { const check = (_, m) => (Math.abs(m.mediaTime - at) < 0.2 ? ok() : v.requestVideoFrameCallback(check)); v.requestVideoFrameCallback(check); })
+      : on("seeked");
+    v.currentTime = at;
+    await shown;
+    const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext("2d").drawImage(v, 0, 0);
+    return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("그림을 만들지 못했어요."))), "image/jpeg", 0.92));
+  };
+  try { return await Promise.race([grab(), failed]); }
+  finally { clearTimeout(timer); v.pause(); v.removeAttribute("src"); v.load(); }
+}
+
 /** Blob 을 공유(되면) 또는 내려받기 */
 export async function shareBlob(blob, name, title) {
   const file = new File([blob], name, { type: "image/jpeg" });

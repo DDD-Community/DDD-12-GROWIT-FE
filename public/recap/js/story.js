@@ -6,7 +6,7 @@
 //   · 장마다 정해진 시간이 지나면 저절로 넘어가요(퀴즈는 답할 때까지, 영상은 끝날 때까지 기다려요)
 // 장의 내용은 story-data.js 의 buildStory() 가 정해요. 여기서는 그리기와 넘기기만 해요
 import { h, icon, track, toast } from "./dom.js";
-import { nodeToBlob, shareBlob } from "./snap.js";
+import { nodeToBlob, shareBlob, videoFrame } from "./snap.js";
 import { BUDDIES, DEFAULT_LOOK, toFamily } from "./pixel.js";
 import { bgmHold } from "./bgm.js";
 
@@ -20,6 +20,8 @@ export function charSrc(look) {
   return b.img.replace(/\.jpg$/, "-cut.png");
 }
 const VIDEO_ENDING_SEC = 6; // growit-recap src/lib/video.ts 의 ENDING 과 같아야 해요
+// 마지막 장에서 공유할 대표 장면(초): 오프닝의 「올해의 장면」 그림 + 제목. 실제 사진(showPhotos)은 이 앞에서 끝나고 다음 장면은 이 뒤에 시작해요(src/lib/video.ts)
+export const THUMB_SEC = 2;
 // 영상 안 장면 넘기기: 영상 서버가 장면 시작 시각(chapters, 초)을 주면 그대로 쓰고, 없으면 영상 구성(첫 화면 3초 · 장면 3.6초 · 겹침 0.4초)으로 어림해요
 const VIDEO_OPENING_SEC = 3, VIDEO_BEAT_SEC = 3.6, VIDEO_FADE_SEC = 0.4;
 /** 영상 안 장면 시작 시각(초). 엔딩 화면(끝 6초) 앞까지만 */
@@ -44,7 +46,8 @@ const DUR = { intro: 4500, word: 6500, quiz: 0, music: 7000, year: 9000, photos:
 
 /**
  * @param {Array} pages buildStory() 결과
- * @param {object} o { videoUrl?: () => Promise<string|null>, bgmUrl?: () => Promise<string|null>, onClose?, onReplay? }
+ * @param {object} o { videoUrl?: () => Promise<string|null>, bgmUrl?: () => Promise<string|null>, share?: boolean, onClose?, onReplay? }
+ *   share: false 면 마지막 장의 「공유하기」(영상 대표 장면)를 숨겨요. 친구 Recap 을 볼 때 써요
  *   bgmUrl: 스토리 내내 깔 BGM → { url, clip }. 처음부터 끝까지 한 줄기로 틀고, 영상 장은 소리 없이 보여 줘요
  *           clip=true 면 영상에서 꺼낸 짧은 소리라 앞뒤 페이드를 건너뛰며 이어 틀어요. 곡 전체면 그냥 처음부터 끝까지 틀어요
  */
@@ -128,6 +131,31 @@ export function openStory(pages, o = {}) {
     } catch { toast("이 장은 사진으로 만들지 못했어요. 화면을 캡처해 주세요."); }
     finally { root.classList.remove("st-snapping"); shareBtn.disabled = false; saving = false; if (!was && !closed) setPaused(false); }
   }
+  // ---------- 영상 대표 장면 공유(마지막 장) ----------
+  // iOS 는 누른 직후에만 공유 창을 열어 줘서, 스토리를 열 때 미리 찍어 둬요. 못 찍었으면 마지막 장에서 한 번 더 해 봐요
+  let thumbP = null, thumbUrl = "";
+  const thumb = () => thumbP || (thumbP = Promise.resolve(o.share !== false && o.videoUrl ? o.videoUrl() : null)
+    .then((url) => (url && !closed ? videoFrame(url, THUMB_SEC) : null)).catch(() => null)
+    .then((blob) => { if (!blob) thumbP = null; else if (!closed) thumbUrl = URL.createObjectURL(blob); return blob; }));
+  /** 공유할 그림을 그대로 보여 주고(모르는 사진이 나가지 않게) 버튼을 붙여요. 그림이 없으면 숨어 있어요 */
+  function thumbShare() {
+    const box = h("div", { class: "st-thumb", hidden: true });
+    thumb().then((blob) => {
+      if (!blob || closed || !box.isConnected) return;
+      const btn = h("button", { type: "button", class: "btn lg primary block", onclick: async (e) => {
+        e.stopPropagation(); btn.disabled = true;
+        try {
+          const how = await shareBlob(blob, "growit-recap-2026.jpg", "나의 2026 Recap");
+          if (how === "saved") toast("사진을 저장했어요. 안 보이면 그림을 길게 눌러 저장해 주세요.", 4000);
+          track("story_save_" + how); // 「사진 저장」과 같은 이름으로 세요(api/track.js 허용 목록)
+        } finally { btn.disabled = false; }
+      } }, icon.share(18), "공유하기");
+      box.append(h("img", { src: thumbUrl, alt: "공유할 영상 대표 장면 미리보기" }), h("div", {}, h("p", {}, "이 장면 한 장만 공유돼요"), btn));
+      box.hidden = false;
+      box.nextElementSibling.classList.replace("primary", "secondary"); // 강조 버튼은 「공유하기」 하나만
+    });
+    return box;
+  }
   const root = h("div", { class: "st", role: "dialog", "aria-modal": "true", "aria-label": "나의 Recap 스토리" }, frame);
 
   // ---------- 넘기기 ----------
@@ -199,6 +227,7 @@ export function openStory(pages, o = {}) {
     window.removeEventListener("popstate", close);
     document.body.classList.remove("lock");
     root.remove();
+    if (thumbUrl) URL.revokeObjectURL(thumbUrl);
     if (o.onClose) o.onClose();
   }
 
@@ -223,7 +252,7 @@ export function openStory(pages, o = {}) {
     step(e.clientX - r.left < r.width / 3 ? -1 : 1);
   });
   stage.addEventListener("pointercancel", () => { clearTimeout(holdTimer); endHold(); });
-  stage.addEventListener("contextmenu", (e) => e.preventDefault());
+  stage.addEventListener("contextmenu", (e) => { if (!e.target.closest(".st-thumb img")) e.preventDefault(); }); // 공유할 그림은 길게 눌러 저장할 수 있게
   // 브라우저가 소리 자동 재생을 막았으면, 스토리 안 첫 탭·키에 BGM 을 시작해요
   root.addEventListener("pointerdown", () => { if (needTap) playBgm(); }, true);
   const onKey = (e) => {
@@ -442,6 +471,7 @@ export function openStory(pages, o = {}) {
         p.facts.length ? h("ul", { class: "st-facts" }, p.facts.map((f, k) => h("li", { class: "st-in", style: `--d:${380 + k * 120}ms` }, h("span", { "aria-hidden": "true" }, f.icon), f.text))) : null,
         p.outro ? h("p", { class: "st-cap st-in", style: `--d:${420 + p.facts.length * 120}ms` }, `“${p.outro}”`) : null,
         h("div", { class: "st-end st-noflip st-in", style: "--d:450ms" },
+          thumbShare(),
           h("button", { type: "button", class: "btn lg primary block", onclick: (e) => { e.stopPropagation(); show(0); } }, "처음부터 다시 보기"),
           h("button", { type: "button", class: "btn lg secondary block", onclick: (e) => { e.stopPropagation(); close(); } }, "닫기")));
     }
@@ -452,6 +482,7 @@ export function openStory(pages, o = {}) {
   document.body.classList.add("lock");
   track("story_open");
   show(0);
+  thumb();
   raf = requestAnimationFrame(loop);
   root.focus?.();
   return { close };
