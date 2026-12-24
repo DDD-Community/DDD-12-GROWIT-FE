@@ -11,7 +11,7 @@ import { QNA, qnaState, answerLine, qnaAnswers, mySaju, mySajuLine } from "./qna
 import { myStoryPages } from "./my-story.js";
 import { openStory } from "./story.js";
 import { markReady, markSeen, askNotify, subscribePush, wasReady } from "./reels-notify.js";
-import { bgmChoices, pickBgm, bgmNeedsRefresh, videoFields, stageLine, stagePercent, fitsBudget, waitGiveUp, STORY_MAX, REELS_PER_DAY } from "./video-input.js";
+import { bgmChoices, pickBgm, bgmNeedsRefresh, normalizeInstagramLink, videoFields, stageLine, stagePercent, fitsBudget, waitGiveUp, STORY_MAX, REELS_PER_DAY } from "./video-input.js";
 import { keepOwner } from "./video-owner.js";
 import { deviceId } from "./device-id.js";
 
@@ -19,6 +19,7 @@ const JOB = "growit-reels-v1";       // 만들던 영상 번호 { id, at, photos
 const SHOW = "growit-reels-show-photos"; // 「영상에 내 사진도 보여 주기」 켰는지(기본 꺼짐)
 const CODE = "growit-video-code";    // 팀 코드(서버에 VIDEO_TEAM_CODE 를 넣었을 때만 필요)
 const NOTES = "growit-reels-notes";  // 사진마다 쓴 한 줄 { bigId, notes: [] }
+const INSTAGRAM_DRAFT = "growit-reels-instagram-draft";
 const BGM = "growit-reels-bgm";      // 고른 BGM 곡 { title, artist }
 const POLL_MS = 5000;
 const ls = { get: (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* 괜찮아요 */ } } };
@@ -92,7 +93,7 @@ export function reelsView(o) {
   // 늦게 온 값(방 답 · 링크 다시 읽기)으로 다시 그릴 때, 사진 한 줄을 쓰는 중이면 다 쓰고 칸을 떠날 때까지 미뤄요
   // (다시 그리면 입력칸이 새로 만들어져서, 쓰던 칸과 키보드가 사라져요)
   let redrawWait = false;
-  const typing = () => !!(document.activeElement && document.activeElement.matches && document.activeElement.matches(".rl-note, .rl-lb-note"));
+  const typing = () => !!document.activeElement?.matches(".rl-note, .rl-lb-note, #rl-instagram");
   function redrawSoon() {
     if (gone() || sending || (ls.get(JOB) && !remaking)) return; // 「다시 만들기」 중이면 영상이 있어도 고치는 화면을 다시 그려요
     if (!typing()) return draw();
@@ -219,6 +220,22 @@ export function reelsView(o) {
       if (!bigs && bigId) getBigSet(bigId).then((b) => { if (b && b.length === photos.length) { bigs = b; if (box.isConnected) show(); } });
     }
     const err = h("p", { class: "form-error", role: "alert", hidden: true });
+    const instagramError = h("p", { id: "rl-instagram-error", class: "form-error", role: "alert", hidden: true }, "인스타그램에서 복사한 게시물, 릴스 또는 프로필 링크를 넣어 주세요.");
+    const instagram = h("input", {
+      id: "rl-instagram", class: "input", type: "url", inputmode: "url", autocomplete: "off", autocapitalize: "none", spellcheck: "false",
+      maxlength: 2048, placeholder: "https://www.instagram.com/…", value: ls.get(INSTAGRAM_DRAFT) || "",
+      "aria-describedby": "rl-instagram-help", "aria-errormessage": "rl-instagram-error",
+      oninput: (e) => {
+        ls.set(INSTAGRAM_DRAFT, e.target.value || null);
+        instagramError.hidden = true;
+        instagram.removeAttribute("aria-invalid");
+      },
+    });
+    const instagramField = h("div", { class: "field" },
+      h("label", { for: "rl-instagram" }, "인스타그램 링크 ", h("span", { class: "muted" }, "(선택)")),
+      instagram,
+      h("p", { id: "rl-instagram-help", class: "field-desc" }, "이 기기의 Recap 완성 화면에서 원본 링크를 다시 열 수 있어요."),
+      instagramError);
     // 하루에 만들 수 있는 수가 정해져 있어서, 누르면 한 번 더 확인해요(사진·한 줄을 다 보고 만들게)
     const once = h("div", { class: "rl-once", role: "note" },
       h("b", {}, `Recap은 하루 ${REELS_PER_DAY}번까지 만들 수 있어요`));
@@ -228,6 +245,14 @@ export function reelsView(o) {
     recapFetch(`/api/video?quota=1&device=${deviceId()}`, { cache: "no-store" }).then((r) => r.json()).then((d) => { if (Number.isInteger(d.used)) { used = d.used; tickets = Number.isInteger(d.tickets) ? d.tickets : 0; if (!starting && make.isConnected) make.replaceChildren(...makeLabel()); } }).catch(() => {});
     // 만들기 확인 팝업. 한 줄을 안 남긴 사진이 있으면 한 줄이 결과를 다채롭게 한다는 걸 한 번 더 알려요
     function confirmPop() {
+      const raw = instagram.value.trim();
+      const instagramUrl = normalizeInstagramLink(raw);
+      if (raw && !instagramUrl) {
+        instagramError.hidden = false;
+        instagram.setAttribute("aria-invalid", "true");
+        instagram.focus();
+        return;
+      }
       const empty = inputs.filter((x) => !x.value.trim());
       document.querySelector(".rl-confirm-pop")?.remove();
       const onKey = (e) => { if (e.key === "Escape") close(); };
@@ -236,7 +261,7 @@ export function reelsView(o) {
         h("div", { class: "egg-pop-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "rl-confirm-t" },
           h("h2", { id: "rl-confirm-t" }, "Recap을 이대로 만들까요?"),
           empty.length ? h("p", {}, "사진마다 한 줄을 남기면", h("br"), "더 다채로운 Recap이 나와요.") : null,
-          h("button", { type: "button", class: "btn lg primary block", onclick: () => close(() => start(askNotify())) }, "이대로 만들기"),
+          h("button", { type: "button", class: "btn lg primary block", onclick: () => close(() => start(askNotify(), instagramUrl)) }, "이대로 만들기"),
           h("button", { type: "button", class: "btn ghost block", onclick: () => close(() => { if (empty.length) { empty[0].scrollIntoView({ block: "center" }); empty[0].focus({ preventScroll: true }); } else make.focus(); }) }, empty.length ? "한 줄 남기러 갈게요" : "다시 볼게요")));
       document.body.append(pop);
       document.addEventListener("keydown", onKey);
@@ -289,6 +314,7 @@ export function reelsView(o) {
           h("button", { type: "button", class: "icon-btn rl-del", "aria-label": `${i + 1}번째 사진 빼기`, onclick: () => edit({ remove: i }) }, icon.close(16))))),
         addRow) : null,
       musicSec,
+      instagramField,
       // 생일(5개 질문 ⑤)을 아직 안 넣었으면: 넣으면 Recap 마지막에 2027 운세가 나와요
       mySaju() || !o.openSaju ? null : h("button", { type: "button", class: "rl-saju surface", onclick: () => { saveNotes(); o.openSaju(); } },
         h("span", { class: "rl-saju-ico", "aria-hidden": "true" }, "🔮"),
@@ -299,7 +325,7 @@ export function reelsView(o) {
       h("p", { class: "muted rl-privacy" }, "만들 때만 사진(줄인 사본)과 한 줄, 모아 둔 답이 팀 영상 서버로 가요. BGM이 원곡이라 영상은 방 친구들끼리만 봐 주세요."));
 
     let starting = false;
-    async function start(perm) {
+    async function start(perm, instagramUrl) {
       if (starting) return; // 「이대로 만들기」를 두 번 눌러도 한 번만 만들어요(하루 횟수가 두 번 줄지 않게)
       starting = true; sending = true;
       saveNotes();
@@ -315,7 +341,7 @@ export function reelsView(o) {
         if (used !== null) { if (used >= REELS_PER_DAY && tickets) tickets -= 1; used = Math.min(used + 1, REELS_PER_DAY); }
         remaking = false; sending = false; // 이제 진행 화면이에요. 늦게 온 값이 고치는 화면으로 되돌리지 않게
         keepOwner(d.id, d.ownerToken); // 다시 만든 뒤 이 영상을 안 쓰게 되면 지울 수 있게(이 기기에만)
-        ls.set(JOB, { id: d.id, at: Date.now(), ...(showBox.checked ? { photos: true } : {}), ...(o.room ? { room: o.room.id } : {}) }); // room: 이 방에만 올라가요
+        ls.set(JOB, { id: d.id, at: Date.now(), ...(showBox.checked ? { photos: true } : {}), ...(o.room ? { room: o.room.id } : {}), ...(instagramUrl ? { instagramUrl } : {}) }); // room: 이 방에만 올라가요
         track("reels_make");
         wait(d.id);
         // 앱을 닫아도 완성 알림이 오게 웹 푸시 등록(안 되면 앱이 열려 있을 때만 알려요)
@@ -323,7 +349,7 @@ export function reelsView(o) {
       } catch (e) {
         starting = false; sending = false;
         make.disabled = false; make.replaceChildren(...makeLabel());
-        if (e.code === "team") return askCode(() => start());
+        if (e.code === "team") return askCode(() => start(undefined, instagramUrl));
         err.textContent = e.message; err.hidden = false;
       }
     }
@@ -456,6 +482,8 @@ export function reelsView(o) {
   function show(id, st) {
     track("reels_ready");
     const doneJob = ls.get(JOB);
+    const instagramUrl = normalizeInstagramLink(doneJob?.id === id ? doneJob.instagramUrl : null);
+    if (instagramUrl && normalizeInstagramLink(ls.get(INSTAGRAM_DRAFT)) === instagramUrl) ls.set(INSTAGRAM_DRAFT, null);
     markSeen(id);
     // 영상은 뒤에서 조각으로 받아 두고, 스토리의 영상 장에서 써요
     if (!videoP) videoP = cachedFile(id).then((blob) => { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); return url; }).catch(() => null);
@@ -481,12 +509,19 @@ export function reelsView(o) {
           h("p", rv(260), r && r.yearLine ? r.yearLine : "사진 · 음악 · 5개 답으로 만든 나만의 한 해예요.")),
         h("div", { class: "rl-dn-cta" },
           h("button", { ...rv(400, "btn lg block rl-dn-go"), type: "button", onclick: open }, icon.play(20), "지금 보러 가기"),
+          instagramUrl ? h("a", { ...rv(440, "btn sm secondary"), href: instagramUrl, target: "_blank", rel: "noopener noreferrer" }, "인스타그램 원본 보기") : null,
           // 만든 방에 자동으로 올라가요(app.js → autoShareRecap). 방을 정하지 않고 만들었으면 내 Recap이 아직 없는 방에
           h("p", rv(460, "rl-dn-note"), doneJob && doneJob.room ? `「${o.roomName ? o.roomName(doneJob.room) : "회고 방"}」에 올라가요. 다른 방 Recap은 그대로예요.` : "내 Recap이 아직 없는 회고 방에 올라가요. 방마다 따로 만들려면 방에서 「만들기」를 눌러 주세요."),
           h("p", rv(500, "rl-dn-note"), song ? `🎵 ${song}${st.music.bgm === "failed" ? " (곡을 못 받아 기본 음악)" : ""} · 소리를 켜고 봐 주세요` : "소리를 켜고 봐 주세요"),
           h("p", rv(560, "rl-dn-note small"), "BGM이 원곡이라 영상은 방 친구들끼리만 봐 주세요."),
           // 다시 만들기: 사진 · 한 줄을 고쳐 새로 만들어요(하루 횟수가 하나 줄어요)
-          h("button", { ...rv(620, "rl-dn-remake"), type: "button", onclick: () => { track("reels_remake"); remaking = true; draw(); scrollTo(0, 0); } }, "다시 만들기"))));
+          h("button", { ...rv(620, "rl-dn-remake"), type: "button", onclick: () => {
+            track("reels_remake");
+            if (instagramUrl && !ls.get(INSTAGRAM_DRAFT)) ls.set(INSTAGRAM_DRAFT, instagramUrl);
+            remaking = true;
+            draw();
+            scrollTo(0, 0);
+          } }, "다시 만들기"))));
     houseBackdrop(done, { alt: "눈 오는 밤, 따뜻한 창 안에서 차를 마시며 트리를 보는 그로롱", delay: 600 });
     fill(done);
   }

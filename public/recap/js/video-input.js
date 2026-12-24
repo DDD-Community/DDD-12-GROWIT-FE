@@ -17,6 +17,23 @@ export const STORY_MAX = 40;
 export const SAJU_MAX = 120;
 export const ANSWER_MAX = 12, ANSWER_LABEL = 20, ANSWER_VALUE = 80;
 
+const INSTAGRAM_HOSTS = new Set(["instagram.com", "www.instagram.com", "m.instagram.com"]);
+const INSTAGRAM_MEDIA = /^\/(?:(?:p|reel|reels|tv)\/|share\/(?:(?:p|reel)\/)?)[\w-]+$/;
+const INSTAGRAM_PROFILE = /^\/[a-z\d_](?:[a-z\d_.]{0,28}[a-z\d_])?$/i;
+const INSTAGRAM_RESERVED = new Set(["accounts", "direct", "explore", "p", "reel", "reels", "share", "stories", "tv"]);
+
+// 이 기기에 남길 참조 링크. 공유 주소의 추적 쿼리는 저장하지 않아요.
+export function normalizeInstagramLink(value) {
+  if (typeof value !== "string" || value.length > 2048) return "";
+  let url;
+  try { url = new URL(value.trim()); } catch { return ""; }
+  if (url.protocol !== "https:" || !INSTAGRAM_HOSTS.has(url.hostname) || url.port || url.username || url.password) return "";
+  const path = url.pathname.replace(/\/$/, "");
+  const media = INSTAGRAM_MEDIA.test(path);
+  const profile = INSTAGRAM_PROFILE.test(path) && !INSTAGRAM_RESERVED.has(path.slice(1).toLowerCase());
+  return media || profile ? `https://www.instagram.com${path}/` : "";
+}
+
 // 답 목록 정리: 빈 답은 빼고, 같은 이름은 처음 것만, 길이는 잘라요
 export function cleanAnswers(list) {
   const seen = new Set(), out = [];
