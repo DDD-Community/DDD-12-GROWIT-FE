@@ -188,10 +188,10 @@
 .st-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: rgba(9, 9, 11, .78); }
 .st-facts li { display: flex; gap: 6px; justify-content: center; word-break: keep-all; }
 .st-end { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 6px; cursor: default; }
-/* 영상 대표 장면 공유: 공유될 그림 미리보기 + 버튼. 보일 때는 「사진 저장」과 겹치지 않게 떠 있는 버튼을 숨겨요 */
+/* 마지막 장 그림 공유: 공유될 그림 미리보기 + 버튼. 보일 때는 「사진 저장」과 겹치지 않게 떠 있는 버튼을 숨겨요 */
 .st-thumb { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; background: rgba(255, 255, 255, .8); text-align: left; }
 .st-thumb[hidden] { display: none; }
-.st-thumb img { flex: none; width: 72px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 10px; background: #09090b; -webkit-touch-callout: default; }
+.st-thumb img { flex: none; width: 104px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 10px; background: #09090b; -webkit-touch-callout: default; }
 .st-thumb > div { flex: 1; min-width: 0; }
 .st-thumb p { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: rgba(9, 9, 11, .72); word-break: keep-all; }
 .st:has(.st-thumb:not([hidden])) .st-share { display: none; }

@@ -466,7 +466,9 @@ export function reelsView(o) {
     // 곡 전체(mp3)를 받을 수 있으면 그걸로 끝까지 한 곡을, 아니면 영상 소리(37초쯤)를 이어 틀어요
     if (!bgmP) bgmP = cachedFile(id, "bgm").then((blob) => (blob.size > 10000 ? URL.createObjectURL(blob) : null)).catch(() => null);
     const bgmSrc = () => bgmP.then((full) => (full ? { url: full, clip: false } : videoP.then((v) => (v ? { url: v, clip: true } : null))));
-    const open = () => document.querySelector("body > .st") || openStory(myStoryPages({ name: o.name, result: r, playing, chapters: st.chapters }), { videoUrl: () => videoP, bgmUrl: bgmSrc });
+    const code = ls.get(CODE);
+    const shareImage = () => import("./polaroid4.js").then((m) => m.polaroidBlob({ id, result: r, name: o.name, headers: code ? { "X-Team-Code": code } : {} }));
+    const open = () => document.querySelector("body > .st") || openStory(myStoryPages({ name: o.name, result: r, playing, chapters: st.chapters }), { videoUrl: () => videoP, bgmUrl: bgmSrc, shareImage });
     // 완성 화면: 시작 화면과 같은 연출(눈 오는 밤 그로롱의 집 → 창을 확대하면 차 마시며 트리를 보는 그로롱) 뒤에 문구와 보러 가기가 떠요.
     // 누르는 순간 음악과 함께 스토리를 열어요(저절로 열지 않아요). 화면을 누르면 확대를 건너뛰어요
     const rv = (ms, cls = "") => ({ class: `lb-rv ${cls}`.trim(), style: { "--d": `${ms}ms` } });
