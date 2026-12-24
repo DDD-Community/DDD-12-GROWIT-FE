@@ -11,8 +11,8 @@
 import { placeOf } from "./photo-sum.js";
 
 export const MIN_PHOTOS = 3;
-// 한 사람(IP)이 하루에 만들 수 있는 릴스 수. 테스트 동안 10개, 이후 다시 정해요(서버 api/video.js 와 화면 안내가 같이 써요)
-export const REELS_PER_DAY = 10;
+// 한 기기가 하루에 만들 수 있는 릴스 수(서버 api/video.js 와 화면 안내가 같이 써요)
+export const REELS_PER_DAY = 3;
 export const STORY_MAX = 40;
 export const SAJU_MAX = 120;
 export const ANSWER_MAX = 12, ANSWER_LABEL = 20, ANSWER_VALUE = 80;

@@ -13,6 +13,7 @@ import { openStory } from "./story.js";
 import { markReady, markSeen, askNotify, subscribePush, wasReady } from "./reels-notify.js";
 import { bgmChoices, pickBgm, bgmNeedsRefresh, videoFields, stageLine, stagePercent, fitsBudget, waitGiveUp, STORY_MAX, REELS_PER_DAY } from "./video-input.js";
 import { keepOwner } from "./video-owner.js";
+import { deviceId } from "./device-id.js";
 
 const JOB = "growit-reels-v1";       // 만들던 영상 번호 { id, at, photos } (화면을 나갔다 와도 이어서 기다려요. photos = 실제 사진을 영상에 넣었는지)
 const SHOW = "growit-reels-show-photos"; // 「영상에 내 사진도 보여 주기」 켰는지(기본 꺼짐)
@@ -221,10 +222,10 @@ export function reelsView(o) {
     // 하루에 만들 수 있는 수가 정해져 있어서, 누르면 한 번 더 확인해요(사진·한 줄을 다 보고 만들게)
     const once = h("div", { class: "rl-once", role: "note" },
       h("b", {}, `⏳ 릴스는 하루에 ${REELS_PER_DAY}개까지 만들 수 있어요`));
-    // 오늘 만든 수는 만들기 버튼에 (n/10)으로 붙여요. 서버에서 못 받으면 숫자 없이 둬요
+    // 오늘 만든 수는 만들기 버튼에 (n/3)으로 붙여요. 서버에서 못 받으면 숫자 없이 둬요
     let used = null, tickets = 0; // tickets: 홈에서 눈송이로 받은 1회권(하루 한도를 다 쓴 뒤에 써요)
     const makeLabel = () => [icon.play(18), used === null ? "오늘의 릴스 만들기" : `오늘의 릴스 만들기 (${used}/${REELS_PER_DAY}${tickets ? ` · 1회권 ${tickets}장` : ""})`];
-    recapFetch("/api/video?quota=1", { cache: "no-store" }).then((r) => r.json()).then((d) => { if (Number.isInteger(d.used)) { used = d.used; tickets = Number.isInteger(d.tickets) ? d.tickets : 0; if (!starting && make.isConnected) make.replaceChildren(...makeLabel()); } }).catch(() => {});
+    recapFetch(`/api/video?quota=1&device=${deviceId()}`, { cache: "no-store" }).then((r) => r.json()).then((d) => { if (Number.isInteger(d.used)) { used = d.used; tickets = Number.isInteger(d.tickets) ? d.tickets : 0; if (!starting && make.isConnected) make.replaceChildren(...makeLabel()); } }).catch(() => {});
     // 만들기 확인 팝업. 한 줄을 안 남긴 사진이 있으면 한 줄이 결과를 다채롭게 한다는 걸 한 번 더 알려요
     function confirmPop() {
       const empty = inputs.filter((x) => !x.value.trim());
@@ -309,7 +310,7 @@ export function reelsView(o) {
         if (!fitsBudget(big)) throw new Error("사진이 너무 커요. 사진 수를 줄여 다시 골라 주세요.");
         const fields = videoFields({ photoItem, musicItem, word: qline("word"), goal: qline("goal"), next, name: o.name, notes: inputs.map((x) => x.value), answers: qnaAnswers(), bgm, saju: mySajuLine() }).fields;
         make.textContent = "보내는 중…";
-        const r = await call("/api/video", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...fields, photos: big, showPhotos: showBox.checked }) });
+        const r = await call(`/api/video?device=${deviceId()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...fields, photos: big, showPhotos: showBox.checked }) });
         const d = await json(r);
         if (used !== null) { if (used >= REELS_PER_DAY && tickets) tickets -= 1; used = Math.min(used + 1, REELS_PER_DAY); }
         remaking = false; sending = false; // 이제 진행 화면이에요. 늦게 온 값이 고치는 화면으로 되돌리지 않게

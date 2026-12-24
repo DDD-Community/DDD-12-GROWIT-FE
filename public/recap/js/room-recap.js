@@ -132,7 +132,7 @@ async function openRoomStory(roomId, r) {
   const bgmP = fetchRecap(roomId, r.id, () => {}, () => alive, "bgm").then((b) => (b.size > 10000 ? keep(b) : null)).catch(() => null);
   // 곡 전체를 받으면 끝까지 한 곡, 아니면 영상 소리를 이어 틀어요(reels.js 와 같아요)
   const bgmUrl = () => bgmP.then((full) => (full ? { url: full, clip: false } : videoP.then((v) => (v ? { url: v, clip: true } : null))));
-  openStory(d.story, { look: Number.isInteger(r.look) ? r.look : undefined, videoUrl: () => videoP, bgmUrl, onClose: () => { alive = false; setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 500); } });
+  openStory(d.story, { look: Number.isInteger(r.look) ? r.look : undefined, videoUrl: () => videoP, bgmUrl, share: false, onClose: () => { alive = false; setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 500); } });
   return true;
 }
 
