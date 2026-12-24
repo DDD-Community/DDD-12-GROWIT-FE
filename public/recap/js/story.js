@@ -9,6 +9,7 @@ import { h, icon, track, toast } from "./dom.js";
 import { nodeToBlob, shareBlob, videoFrame } from "./snap.js";
 import { BUDDIES, DEFAULT_LOOK, toFamily } from "./pixel.js";
 import { bgmHold } from "./bgm.js";
+import { recapUrl } from "./growit-host.js";
 
 const GRORONG = "/recap/img/grorong/grorong-3d.webp"; // 그로롱 대표 캐릭터: 그로롱이 말해 주는 장(첫 장 · 숫자로 본 2026)에만
 const LOOK_KEY = "growit-room-look-v1"; // app.js 와 같은 열쇠: 내가 고른 캐릭터
@@ -22,6 +23,8 @@ export function charSrc(look) {
 const VIDEO_ENDING_SEC = 6; // growit-recap src/lib/video.ts 의 ENDING 과 같아야 해요
 // 마지막 장에서 공유할 대표 장면(초): 오프닝의 「올해의 장면」 그림 + 제목. 실제 사진(showPhotos)은 이 앞에서 끝나고 다음 장면은 이 뒤에 시작해요(src/lib/video.ts)
 export const THUMB_SEC = 2;
+/** 대표 장면과 같이 보내는 초대 문구. 링크는 첫 화면이라 내 Recap · 방은 열리지 않아요 */
+export const shareText = () => `내 1년을 그로롱이 대신 살아 봤대 👀 네 1년도 맡겨 볼래?\n${location.origin}${recapUrl("/")}`;
 // 영상 안 장면 넘기기: 영상 서버가 장면 시작 시각(chapters, 초)을 주면 그대로 쓰고, 없으면 영상 구성(첫 화면 3초 · 장면 3.6초 · 겹침 0.4초)으로 어림해요
 const VIDEO_OPENING_SEC = 3, VIDEO_BEAT_SEC = 3.6, VIDEO_FADE_SEC = 0.4;
 /** 영상 안 장면 시작 시각(초). 엔딩 화면(끝 6초) 앞까지만 */
@@ -145,12 +148,12 @@ export function openStory(pages, o = {}) {
       const btn = h("button", { type: "button", class: "btn lg primary block", onclick: async (e) => {
         e.stopPropagation(); btn.disabled = true;
         try {
-          const how = await shareBlob(blob, "growit-recap-2026.jpg", "나의 2026 Recap");
+          const how = await shareBlob(blob, "growit-recap-2026.jpg", undefined, shareText()); // 제목은 안 줘요: 문구 옆에 따로 붙는 앱이 있어요
           if (how === "saved") toast("사진을 저장했어요. 안 보이면 그림을 길게 눌러 저장해 주세요.", 4000);
           track("story_save_" + how); // 「사진 저장」과 같은 이름으로 세요(api/track.js 허용 목록)
         } finally { btn.disabled = false; }
       } }, icon.share(18), "공유하기");
-      box.append(h("img", { src: thumbUrl, alt: "공유할 영상 대표 장면 미리보기" }), h("div", {}, h("p", {}, "이 장면 한 장만 공유돼요"), btn));
+      box.append(h("img", { src: thumbUrl, alt: "공유할 영상 대표 장면 미리보기" }), h("div", {}, h("p", {}, "이 장면 한 장과 초대 문구가 공유돼요"), btn));
       box.hidden = false;
       box.nextElementSibling.classList.replace("primary", "secondary"); // 강조 버튼은 「공유하기」 하나만
     });

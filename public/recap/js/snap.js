@@ -110,10 +110,10 @@ export async function videoFrame(url, at, timeoutMs = 8000) {
   finally { clearTimeout(timer); v.pause(); v.removeAttribute("src"); v.load(); }
 }
 
-/** Blob 을 공유(되면) 또는 내려받기 */
-export async function shareBlob(blob, name, title) {
+/** Blob 을 공유(되면) 또는 내려받기. text 를 주면 그림과 같이 보내요 */
+export async function shareBlob(blob, name, title, text) {
   const file = new File([blob], name, { type: "image/jpeg" });
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title }); return "shared"; } }
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title, text }); return "shared"; } }
   catch (e) { if (e && e.name === "AbortError") return "cancel"; }
   const url = URL.createObjectURL(file); const a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
