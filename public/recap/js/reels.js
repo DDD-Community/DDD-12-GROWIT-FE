@@ -14,6 +14,7 @@ import { markReady, markSeen, askNotify, subscribePush, wasReady } from "./reels
 import { bgmChoices, pickBgm, bgmNeedsRefresh, normalizeInstagramLink, videoFields, stageLine, stagePercent, fitsBudget, waitGiveUp, STORY_MAX, REELS_PER_DAY } from "./video-input.js";
 import { keepOwner } from "./video-owner.js";
 import { deviceId } from "./device-id.js";
+import { mountReelsWaitAd } from "./reels-ad.js";
 
 const JOB = "growit-reels-v1";       // 만들던 영상 번호 { id, at, photos } (화면을 나갔다 와도 이어서 기다려요. photos = 실제 사진을 영상에 넣었는지)
 const SHOW = "growit-reels-show-photos"; // 「영상에 내 사진도 보여 주기」 켰는지(기본 꺼짐)
@@ -433,6 +434,7 @@ export function reelsView(o) {
     const clockTimer = setInterval(() => (mine() ? sec() : clearInterval(clockTimer)), 1000);
     sec();
     let lastOk = Date.now(); // 마지막으로 영상 서버의 대답을 받은 때(처음엔 기다리기 시작한 때)
+    let adMounted = false;
     const tick = async () => {
       if (!mine()) return;
       try {
@@ -454,6 +456,10 @@ export function reelsView(o) {
         });
         if (st.stage === "ready") { markReady(id, { watching: !document.hidden }); return show(id, st); }
         if (st.stage === "failed") return fail(st.error || "영상 서버에서 만들지 못했어요.");
+        if (!adMounted && ["writing", "drawing", "rendering"].includes(st.stage)) {
+          adMounted = true;
+          mountReelsWaitAd(body);
+        }
         const late = waitGiveUp({ startedAt: t0, lastOk: null });
         if (late) return fail(late.text);
       } catch (e) {

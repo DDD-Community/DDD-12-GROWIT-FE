@@ -2088,6 +2088,9 @@ main.create-flow { background: #171717; }
 .rl-privacy { font-size: 12px; text-align: center; }
 .rl-code { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
 .rl-wait { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px; text-align: center; }
+.rl-wait-ad { margin-top: 32px; }
+.rl-wait-ad .adsbygoogle { display: block; width: 100%; min-height: 50px; }
+.rl-wait-ad:has(.adsbygoogle[data-ad-status="unfilled"]) { display: none; }
 .rl-stage { margin: 0; font-weight: 600; }
 .rl-stage-row { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
 .rl-pct { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--text-secondary, #71717b); }
