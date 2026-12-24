@@ -22,7 +22,9 @@ export function mountReelsWaitAd(container) {
   const ua = navigator.userAgent;
   const inApp = window.ReactNativeWebView || /GrowitRecap|KAKAOTALK|Instagram|FBAN|FBAV|; wv\)/i.test(ua)
     || (/iPhone|iPad|iPod/i.test(ua) && !/Safari\//.test(ua));
-  if (!reelsAd || inApp) return;
+  // Keep invitation identifiers out of third-party ad requests.
+  const hasRoomInvite = new URLSearchParams(location.search).has("room") || location.pathname.startsWith("/r/");
+  if (!reelsAd || inApp || hasRoomInvite) return;
 
   const { client, slot } = reelsAd;
   const ad = h("ins", {
