@@ -99,10 +99,10 @@ const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(
 async function pushNotice() {
   try {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
-    const opts = { body: "그로롱이 대신 살아 본 내 1년 릴스를 확인해 보세요.", icon: "/recap/img/grorong/ai-face.png", tag: "growit-recap", data: { url: "/?reels=1" } };
+    const opts = { body: "그로롱이 대신 살아 본 내 1년, 지금 보러 가요.", icon: "/recap/img/grorong/ai-face.png", tag: "growit-recap", data: { url: "/?reels=1" } };
     const reg = swReg || (await sw());
-    if (reg) return reg.showNotification("나의 recap이 완성됐어요 🎬", opts); // 모바일은 서비스 워커로만 띄울 수 있어요
-    const n = new Notification("나의 recap이 완성됐어요 🎬", opts);
+    if (reg) return reg.showNotification("내 Recap이 완성됐어요", opts); // 모바일은 서비스 워커로만 띄울 수 있어요
+    const n = new Notification("내 Recap이 완성됐어요", opts);
     n.onclick = () => { window.focus(); n.close(); location.href = recapUrl("/?reels=1"); };
   } catch { /* 알림을 못 띄워도 토스트·배지는 보여요 */ }
 }

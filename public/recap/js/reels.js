@@ -79,7 +79,7 @@ export function reelsView(o) {
 
   const head = h("header", { class: "aic-top" },
     h("button", { type: "button", class: "icon-btn", "aria-label": "뒤로", onclick: () => { done(); o.onBack(); } }, icon.back(20)),
-    h("h2", { class: "aic-title" }, "그로롱 릴스"));
+    h("h2", { class: "aic-title" }, "내 Recap 만들기"));
   const body = h("div", { class: "reels-body" });
   const fill = (...kids) => body.replaceChildren(...kids.filter(Boolean)); // replaceChildren 은 null 을 "null" 글자로 넣어요
   main.append(head, body);
@@ -221,10 +221,10 @@ export function reelsView(o) {
     const err = h("p", { class: "form-error", role: "alert", hidden: true });
     // 하루에 만들 수 있는 수가 정해져 있어서, 누르면 한 번 더 확인해요(사진·한 줄을 다 보고 만들게)
     const once = h("div", { class: "rl-once", role: "note" },
-      h("b", {}, `⏳ 릴스는 하루에 ${REELS_PER_DAY}개까지 만들 수 있어요`));
+      h("b", {}, `Recap은 하루 ${REELS_PER_DAY}번까지 만들 수 있어요`));
     // 오늘 만든 수는 만들기 버튼에 (n/3)으로 붙여요. 서버에서 못 받으면 숫자 없이 둬요
     let used = null, tickets = 0; // tickets: 홈에서 눈송이로 받은 1회권(하루 한도를 다 쓴 뒤에 써요)
-    const makeLabel = () => [icon.play(18), used === null ? "오늘의 릴스 만들기" : `오늘의 릴스 만들기 (${used}/${REELS_PER_DAY}${tickets ? ` · 1회권 ${tickets}장` : ""})`];
+    const makeLabel = () => [icon.play(18), used === null ? "Recap 만들기" : `Recap 만들기 (${used}/${REELS_PER_DAY}${tickets ? ` · 1회권 ${tickets}장` : ""})`];
     recapFetch(`/api/video?quota=1&device=${deviceId()}`, { cache: "no-store" }).then((r) => r.json()).then((d) => { if (Number.isInteger(d.used)) { used = d.used; tickets = Number.isInteger(d.tickets) ? d.tickets : 0; if (!starting && make.isConnected) make.replaceChildren(...makeLabel()); } }).catch(() => {});
     // 만들기 확인 팝업. 한 줄을 안 남긴 사진이 있으면 한 줄이 결과를 다채롭게 한다는 걸 한 번 더 알려요
     function confirmPop() {
@@ -234,8 +234,8 @@ export function reelsView(o) {
       const close = (then) => { pop.classList.remove("open"); document.removeEventListener("keydown", onKey); setTimeout(() => { pop.remove(); then && then(); }, 220); };
       const pop = h("div", { class: "egg-pop rl-confirm-pop", onclick: (e) => { if (e.target === e.currentTarget) close(() => make.focus()); } },
         h("div", { class: "egg-pop-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "rl-confirm-t" },
-          h("h2", { id: "rl-confirm-t" }, "릴스를 이대로 만들까요?"),
-          empty.length ? h("p", {}, "사진마다 한 줄을 남기면", h("br"), "더 다채로운 릴스가 나와요.") : null,
+          h("h2", { id: "rl-confirm-t" }, "Recap을 이대로 만들까요?"),
+          empty.length ? h("p", {}, "사진마다 한 줄을 남기면", h("br"), "더 다채로운 Recap이 나와요.") : null,
           h("button", { type: "button", class: "btn lg primary block", onclick: () => close(() => start(askNotify())) }, "이대로 만들기"),
           h("button", { type: "button", class: "btn ghost block", onclick: () => close(() => { if (empty.length) { empty[0].scrollIntoView({ block: "center" }); empty[0].focus({ preventScroll: true }); } else make.focus(); }) }, empty.length ? "한 줄 남기러 갈게요" : "다시 볼게요")));
       document.body.append(pop);
