@@ -40,6 +40,15 @@ async function fontsReady(text) {
   await Promise.race([load(), new Promise((ok) => setTimeout(ok, 4000))]); // 못 받으면 기본 글꼴로 그려요
 }
 
+// 받은 장면 그림은 이 화면을 쓰는 동안 다시 써요(그로잇 BE 는 no-store 라 브라우저가 기억하지 않아요). 못 받은 것만 다음에 다시 받아요
+let keptId = null, kept = new Map();
+export function keepScene(id, photo, load) {
+  if (keptId !== id) { keptId = id; kept = new Map(); } // 다시 만든 Recap 이면 옛 그림은 버려요
+  const mine = kept;
+  if (!mine.has(photo)) mine.set(photo, load().then((img) => { if (!img) mine.delete(photo); return img; }));
+  return mine.get(photo);
+}
+
 async function loadScene(id, photo, headers) {
   try {
     const r = await recapFetch(`/api/video?id=${encodeURIComponent(id)}&scene=${photo}`, { headers, signal: AbortSignal.timeout(10_000) }); // 하나가 멈춰도 나머지로 그리거나 대표 장면으로 넘어가게
@@ -92,7 +101,7 @@ export async function polaroidBlob({ id, result, name, headers = {} }) {
   const [icon, , ...imgs] = await Promise.all([
     loadImg("/recap/img/app-icon/icon-192.png"),
     fontsReady(`${who}의 2026 그로잇 리캡 grow-it.me/recap … ${picks.map(caption).join(" ")}`),
-    ...picks.map((s) => loadScene(id, s.photo, headers)),
+    ...picks.map((s) => keepScene(id, s.photo, () => loadScene(id, s.photo, headers))),
   ]);
   const cuts = picks.map((scene, k) => ({ scene, img: imgs[k] })).filter((c) => c.img);
   if (cuts.length < MIN_CUTS) return null;
