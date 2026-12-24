@@ -506,7 +506,7 @@ function aiFirstSheet(onSaved) {
         h("li", {}, h("b", {}, "그로롱이 물어봐요"), h("span", {}, "\"어떤 것부터 데이터를 모을까요?\"")),
         h("li", {}, h("b", {}, "추천 버튼을 눌러요"), h("span", {}, "글을 쓰지 않아도 돼요. 직접 써도 좋아요.")),
         h("li", {}, h("b", {}, "내 방이 꾸며져요"), h("span", {}, "모은 데이터는 회고 카드에 바로 쓸 수 있어요."))),
-      h("p", { class: "muted" }, "한 곳에 30초쯤 · 지금은 미리 보기(시뮬레이션)예요.")),
+      h("p", { class: "muted" }, "한 곳에 30초쯤 · 그로롱은 정해진 대화로 안내해요.")),
     h("button", { type: "button", class: "btn lg primary block", onclick: () => { track("ai_first_start"); lsSet(AI_FIRST_KEY, "chat"); s.close(); setTimeout(() => go("/?ai=1"), 230); } }, "그로롱 AI와 모으기"),
     h("button", { type: "button", class: "btn lg ghost block", onclick: () => { track("ai_first_start"); s.close(); setTimeout(() => aiFileSheet({ onSaved }), 230); } }, "내 AI 파일로 한 번에 넣기"),
     h("button", { type: "button", class: "btn ghost block", onclick: () => { track("ai_first_skip"); lsSet(AI_FIRST_KEY, "skip"); s.close(); toast("내 데이터는 언제든 홈의 '그로롱 AI와 데이터 모으기'에서 모을 수 있어요"); } }, "나중에 할게요"));
@@ -546,7 +546,7 @@ function qnaPage() {
 let reels = null;
 function reelsPage() {
   stopPoll(); view = null; roomStage = null; xmasRoom = null; tadaRoom = null; curTab = null;
-  document.title = "그로롱 릴스 · 그로잇";
+  document.title = "내 Recap 만들기 · 그로잇";
   setCta();
   if (reels) reels.done();
   // 방에서 「만들기 · 다시 만들기」로 왔으면 그 방에 올릴 Recap이에요(room) · new=1 이면 완성된 Recap이 있어도 새로 만드는 화면부터

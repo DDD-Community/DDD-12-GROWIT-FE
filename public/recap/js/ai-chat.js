@@ -167,7 +167,7 @@ export function aiChatView({ look = 0, onBack, onHome, onRecap, onQna, qnaDone, 
       h("button", { type: "button", class: "icon-btn", "aria-label": "뒤로", onclick: () => onBack && onBack() }, icon.back(20)),
       h("h2", { class: "aic-title" }, "그로롱 AI 데이터 모으기")),
     log, makeBtn, form,
-    h("p", { class: "field-desc aic-foot" }, "그로롱 AI의 말은 대본이에요. 실제 AI는 아직 연결하지 않았어요."));
+    h("p", { class: "field-desc aic-foot" }, "그로롱은 정해진 대화로 안내해요."));
   hit("ai_chat_open");
   const qs = new URLSearchParams(location.search);
   const pickKey = qs.get("pick"); // 불러오기 창에서 왔으면 그 데이터부터 시작해요
