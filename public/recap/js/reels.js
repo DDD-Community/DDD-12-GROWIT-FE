@@ -234,7 +234,7 @@ export function reelsView(o) {
     const instagramField = h("div", { class: "field" },
       h("label", { for: "rl-instagram" }, "인스타그램 링크 ", h("span", { class: "muted" }, "(선택)")),
       instagram,
-      h("p", { id: "rl-instagram-help", class: "field-desc" }, "이 기기의 Recap 완성 화면에서 원본 링크를 다시 열 수 있어요."),
+      h("p", { id: "rl-instagram-help", class: "field-desc" }, "이 기기에서 Recap을 다시 만들 때 링크를 불러와요."),
       instagramError);
     // 하루에 만들 수 있는 수가 정해져 있어서, 누르면 한 번 더 확인해요(사진·한 줄을 다 보고 만들게)
     const once = h("div", { class: "rl-once", role: "note" },
@@ -509,7 +509,6 @@ export function reelsView(o) {
           h("p", rv(260), r && r.yearLine ? r.yearLine : "사진 · 음악 · 5개 답으로 만든 나만의 한 해예요.")),
         h("div", { class: "rl-dn-cta" },
           h("button", { ...rv(400, "btn lg block rl-dn-go"), type: "button", onclick: open }, icon.play(20), "지금 보러 가기"),
-          instagramUrl ? h("a", { ...rv(440, "btn sm secondary"), href: instagramUrl, target: "_blank", rel: "noopener noreferrer" }, "인스타그램 원본 보기") : null,
           // 만든 방에 자동으로 올라가요(app.js → autoShareRecap). 방을 정하지 않고 만들었으면 내 Recap이 아직 없는 방에
           h("p", rv(460, "rl-dn-note"), doneJob && doneJob.room ? `「${o.roomName ? o.roomName(doneJob.room) : "회고 방"}」에 올라가요. 다른 방 Recap은 그대로예요.` : "내 Recap이 아직 없는 회고 방에 올라가요. 방마다 따로 만들려면 방에서 「만들기」를 눌러 주세요."),
           h("p", rv(500, "rl-dn-note"), song ? `🎵 ${song}${st.music.bgm === "failed" ? " (곡을 못 받아 기본 음악)" : ""} · 소리를 켜고 봐 주세요` : "소리를 켜고 봐 주세요"),
