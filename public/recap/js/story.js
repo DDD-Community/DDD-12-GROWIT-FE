@@ -49,8 +49,9 @@ const DUR = { intro: 4500, word: 6500, quiz: 0, music: 7000, year: 9000, photos:
 
 /**
  * @param {Array} pages buildStory() 결과
- * @param {object} o { videoUrl?: () => Promise<string|null>, bgmUrl?: () => Promise<string|null>, share?: boolean, onClose?, onReplay? }
- *   share: false 면 마지막 장의 「공유하기」(영상 대표 장면)를 숨겨요. 친구 Recap 을 볼 때 써요
+ * @param {object} o { videoUrl?: () => Promise<string|null>, bgmUrl?: () => Promise<string|null>, shareImage?: () => Promise<Blob|null>, share?: boolean, onClose?, onReplay? }
+ *   share: false 면 마지막 장의 「공유하기」를 숨겨요. 친구 Recap 을 볼 때 써요
+ *   shareImage: 공유할 그림(폴라로이드 4장, polaroid4.js). 없거나 null 이면 영상 대표 장면을 공유해요
  *   bgmUrl: 스토리 내내 깔 BGM → { url, clip }. 처음부터 끝까지 한 줄기로 틀고, 영상 장은 소리 없이 보여 줘요
  *           clip=true 면 영상에서 꺼낸 짧은 소리라 앞뒤 페이드를 건너뛰며 이어 틀어요. 곡 전체면 그냥 처음부터 끝까지 틀어요
  */
@@ -134,28 +135,41 @@ export function openStory(pages, o = {}) {
     } catch { toast("이 장은 사진으로 만들지 못했어요. 화면을 캡처해 주세요."); }
     finally { root.classList.remove("st-snapping"); shareBtn.disabled = false; saving = false; if (!was && !closed) setPaused(false); }
   }
-  // ---------- 영상 대표 장면 공유(마지막 장) ----------
-  // iOS 는 누른 직후에만 공유 창을 열어 줘서, 스토리를 열 때 미리 찍어 둬요. 못 찍었으면 마지막 장에서 한 번 더 해 봐요
-  let thumbP = null, thumbUrl = "";
-  const thumb = () => thumbP || (thumbP = Promise.resolve(o.share !== false && o.videoUrl ? o.videoUrl() : null)
-    .then((url) => (url && !closed ? videoFrame(url, THUMB_SEC) : null)).catch(() => null)
-    .then((blob) => { if (!blob) thumbP = null; else if (!closed) thumbUrl = URL.createObjectURL(blob); return blob; }));
+  // ---------- 그림 한 장 공유(마지막 장): 폴라로이드, 못 만들면 영상 대표 장면 ----------
+  // iOS 는 누른 직후에만 공유 창을 열어 줘서, 스토리를 열 때 미리 만들어 둬요. 못 만들었으면 마지막 장에서 한 번 더 해 봐요
+  let thumbP = null, retryP = null;
+  let shot = null; // 지금 공유할 그림 { blob, url, standIn }. standIn: 폴라로이드 대신 영상 대표 장면이에요
+  const shotUrls = [];
+  const keepShot = (blob, standIn) => { const url = URL.createObjectURL(blob); shotUrls.push(url); return (shot = { blob, url, standIn }); };
+  const frameShot = () => Promise.resolve(o.videoUrl ? o.videoUrl() : null).then((url) => (url && !closed ? videoFrame(url, THUMB_SEC) : null));
+  const drawn = () => Promise.resolve(o.shareImage ? o.shareImage() : null).catch(() => null);
+  const thumb = () => thumbP || (thumbP = (async () => {
+    if (o.share === false) return null;
+    const art = await drawn(), blob = art || await frameShot().catch(() => null);
+    return blob && !closed ? keepShot(blob, !art) : null;
+  })().catch(() => null).then((made) => { if (!made) thumbP = null; return made; }));
+  /** 대표 장면으로 대신했으면 폴라로이드를 한 번 더 해 봐요. 마지막 장을 나갔다 와도 하던 걸 같이 기다려요 */
+  const retry = () => retryP || (retryP = drawn().then((art) => { retryP = null; if (art && !closed) keepShot(art, false); }));
   /** 공유할 그림을 그대로 보여 주고(모르는 사진이 나가지 않게) 버튼을 붙여요. 그림이 없으면 숨어 있어요 */
   function thumbShare() {
     const box = h("div", { class: "st-thumb", hidden: true });
-    thumb().then((blob) => {
-      if (!blob || closed || !box.isConnected) return;
+    thumb().then((made) => {
+      if (!made || closed || !box.isConnected) return;
+      let shown = shot; // 미리보기에 보이는 그림 = 나가는 그림
+      const img = h("img", { src: shown.url, alt: "공유할 그림 미리보기" });
+      const swap = () => { if (shown !== shot && !btn.disabled) { shown = shot; img.src = shown.url; } }; // 공유하는 중이면 끝난 뒤에 바꿔요
       const btn = h("button", { type: "button", class: "btn lg primary block", onclick: async (e) => {
         e.stopPropagation(); btn.disabled = true;
         try {
-          const how = await shareBlob(blob, "growit-recap-2026.jpg", undefined, shareText()); // 제목은 안 줘요: 문구 옆에 따로 붙는 앱이 있어요
+          const how = await shareBlob(shown.blob, "growit-recap-2026.jpg", undefined, shareText()); // 제목은 안 줘요: 문구 옆에 따로 붙는 앱이 있어요
           if (how === "saved") toast("사진을 저장했어요. 안 보이면 그림을 길게 눌러 저장해 주세요.", 4000);
           track("story_save_" + how); // 「사진 저장」과 같은 이름으로 세요(api/track.js 허용 목록)
-        } finally { btn.disabled = false; }
+        } finally { btn.disabled = false; swap(); }
       } }, icon.share(18), "공유하기");
-      box.append(h("img", { src: thumbUrl, alt: "공유할 영상 대표 장면 미리보기" }), h("div", {}, h("p", {}, "이 장면 한 장과 초대 문구가 공유돼요"), btn));
+      box.append(img, h("div", {}, h("p", {}, "이 그림 한 장과 초대 문구가 공유돼요"), btn));
       box.hidden = false;
       box.nextElementSibling.classList.replace("primary", "secondary"); // 강조 버튼은 「공유하기」 하나만
+      if (shown.standIn && o.shareImage) retry().then(swap);
     });
     return box;
   }
@@ -230,7 +244,7 @@ export function openStory(pages, o = {}) {
     window.removeEventListener("popstate", close);
     document.body.classList.remove("lock");
     root.remove();
-    if (thumbUrl) URL.revokeObjectURL(thumbUrl);
+    shotUrls.forEach((u) => URL.revokeObjectURL(u));
     if (o.onClose) o.onClose();
   }
 
