@@ -1,3 +1,4 @@
+import { fetchParts } from "./video-parts.js";
 import { recapFetch } from "./growit-host.js";
 // 방 친구들끼리 Recap 보기: 내 Recap(그로롱 릴스) 영상을 들어간 방마다 올리고 내려요.
 // 올린 영상은 그 방 참여자만, 방(/api/room)을 거쳐서 받아요. 팀 코드는 없어도 돼요(영상 번호는 친구들에게 보내지 않아요).
@@ -99,23 +100,12 @@ export async function openRecapsNow(roomId, { force = false } = {}) {
 
 // 친구가 올린 영상을 3.5MB 조각으로 받아 이어 붙여요(/api/video 와 같은 방식)
 const seatHeaders = (roomId) => { const s = seat(roomId); return s ? { "X-Member": s.memberId, "X-Key": s.key } : {}; };
-export async function fetchRecap(roomId, member, onPart, isAlive, file = "") {
+export function fetchRecap(roomId, member, onState, isAlive, file = "") {
   const headers = seatHeaders(roomId);
-  const parts = [];
-  let total = null, got = 0;
-  for (let n = 0; n < 20 && isAlive(); n++) {
-    let r;
-    try { r = await recapFetch(`/api/room?${new URLSearchParams({ id: roomId, recap: member, part: String(n), ...(file ? { file } : {}) })}`, { headers, cache: "no-store" }); }
-    catch { throw new Error("인터넷 연결을 확인해 주세요."); }
-    if (r.status === 416) break;
-    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || "영상을 받지 못했어요."); }
-    const b = await r.arrayBuffer();
-    total = total || Number(r.headers.get("X-Total")) || null;
-    parts.push(b); got += b.byteLength;
-    onPart(total ? got / total : 0);
-    if (!b.byteLength || (total && got >= total)) break;
-  }
-  return new Blob(parts, { type: file === "bgm" ? "audio/mpeg" : "video/mp4" });
+  return fetchParts((n, signal) => {
+    if (!isAlive()) return new Response(null, { status: 410 }); // 화면을 닫았으면 더 받지 않아요
+    return recapFetch(`/api/room?${new URLSearchParams({ id: roomId, recap: member, part: String(n), ...(file ? { file } : {}) })}`, { headers, cache: "no-store", signal });
+  }, { type: file === "bgm" ? "audio/mpeg" : "video/mp4", onState });
 }
 
 // 친구 Recap 스토리: 「나의 Recap」과 같은 스토리 화면으로 열어요. 영상 장과 BGM 은 이 방을 거쳐 받아요
@@ -128,11 +118,14 @@ async function openRoomStory(roomId, r) {
   let alive = true;
   const urls = [];
   const keep = (blob) => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
-  const videoP = fetchRecap(roomId, r.id, () => {}, () => alive).then(keep).catch(() => null);
+  // 못 받았으면 기억하지 않아요. 영상 장에 가거나 「다시 불러오기」를 누를 때 다시 받아요(reels.js 와 같아요)
+  let videoP = null, videoState = {};
+  const video = () => videoP || (videoState = {}, videoP = fetchRecap(roomId, r.id, (s) => { videoState = s; }, () => alive).then(keep).catch((e) => { videoP = null; videoState = { why: e.message, status: e.status }; return null; }));
+  video();
   const bgmP = fetchRecap(roomId, r.id, () => {}, () => alive, "bgm").then((b) => (b.size > 10000 ? keep(b) : null)).catch(() => null);
   // 곡 전체를 받으면 끝까지 한 곡, 아니면 영상 소리를 이어 틀어요(reels.js 와 같아요)
-  const bgmUrl = () => bgmP.then((full) => (full ? { url: full, clip: false } : videoP.then((v) => (v ? { url: v, clip: true } : null))));
-  openStory(d.story, { look: Number.isInteger(r.look) ? r.look : undefined, videoUrl: () => videoP, bgmUrl, share: false, onClose: () => { alive = false; setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 500); } });
+  const bgmUrl = () => bgmP.then((full) => (full ? { url: full, clip: false } : video().then((v) => (v ? { url: v, clip: true } : null))));
+  openStory(d.story, { look: Number.isInteger(r.look) ? r.look : undefined, videoUrl: video, videoState: () => videoState, bgmUrl, share: false, onClose: () => { alive = false; setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 500); } });
   return true;
 }
 
@@ -174,7 +167,7 @@ function playRoomVideo(roomId, r, { mine = false } = {}) {
   document.body.append(box);
   document.body.classList.add("lock");
   box.querySelector(".rr-x").focus();
-  fetchRecap(roomId, r.id, (p) => { const n = Math.round(p * 100); status.textContent = `영상을 받는 중 ${n}%`; bar.style.width = `${n}%`; }, () => alive)
+  fetchRecap(roomId, r.id, ({ percent: n, retrying }) => { status.textContent = retrying ? `연결이 불안정해서 다시 받고 있어요… ${n}%` : `영상을 받는 중 ${n}%`; bar.style.width = `${n}%`; }, () => alive)
     .then((blob) => {
       if (!alive) return;
       url = URL.createObjectURL(blob);

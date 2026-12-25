@@ -24,7 +24,7 @@ const VIDEO_ENDING_SEC = 6; // growit-recap src/lib/video.ts 의 ENDING 과 같�
 // 마지막 장에서 공유할 대표 장면(초): 오프닝의 「올해의 장면」 그림 + 제목. 실제 사진(showPhotos)은 이 앞에서 끝나고 다음 장면은 이 뒤에 시작해요(src/lib/video.ts)
 export const THUMB_SEC = 2;
 /** 대표 장면과 같이 보내는 초대 문구. 링크는 첫 화면이라 내 Recap · 방은 열리지 않아요 */
-export const shareText = () => `내 1년을 그로롱이 대신 살아 봤대 👀 네 1년도 맡겨 볼래?\n${location.origin}${recapUrl("/")}`;
+export const shareText = () => `내 1년을 그로롱이 대신 살아 봤대 👀 네 1년도 맡겨 볼래?\n${location.origin}${recapUrl("/").replace(/\/index\.html$/, "")}`; // 그로잇에서는 짧게 grow-it.me/recap
 // 영상 안 장면 넘기기: 영상 서버가 장면 시작 시각(chapters, 초)을 주면 그대로 쓰고, 없으면 영상 구성(첫 화면 3초 · 장면 3.6초 · 겹침 0.4초)으로 어림해요
 const VIDEO_OPENING_SEC = 3, VIDEO_BEAT_SEC = 3.6, VIDEO_FADE_SEC = 0.4;
 /** 영상 안 장면 시작 시각(초). 엔딩 화면(끝 6초) 앞까지만 */
@@ -148,8 +148,13 @@ export function openStory(pages, o = {}) {
     const art = await drawn(), blob = art || await frameShot().catch(() => null);
     return blob && !closed ? keepShot(blob, !art) : null;
   })().catch(() => null).then((made) => { if (!made) thumbP = null; return made; }));
-  /** 대표 장면으로 대신했으면 폴라로이드를 한 번 더 해 봐요. 마지막 장을 나갔다 와도 하던 걸 같이 기다려요 */
-  const retry = () => retryP || (retryP = drawn().then((art) => { retryP = null; if (art && !closed) keepShot(art, false); }));
+  /** 대표 장면으로 대신했으면 폴라로이드를 세 번까지 더 해 봐요(BE 가 새로 깨어나는 중이면 처음 몇 번은 못 받아요). 마지막 장을 나갔다 와도 하던 걸 같이 기다려요 */
+  const retry = () => retryP || (retryP = (async () => {
+    let art = await drawn();
+    for (let left = 2; !art && !closed && left > 0; left--) { await new Promise((ok) => setTimeout(ok, 4000)); if (!closed) art = await drawn(); }
+    retryP = null;
+    if (art && !closed) keepShot(art, false);
+  })());
   /** 공유할 그림을 그대로 보여 주고(모르는 사진이 나가지 않게) 버튼을 붙여요. 그림이 없으면 숨어 있어요 */
   function thumbShare() {
     const box = h("div", { class: "st-thumb", hidden: true });
@@ -468,13 +473,23 @@ export function openStory(pages, o = {}) {
         const sec = h("section", { class: "st-dark" }, h("div", { class: "st-oval st-in light" }, "그로롱이 대신 살아 본 나의 1년"), wrap,
           h("p", { class: "st-privacy" }, "BGM이 원곡이라 팀 안에서만 봐 주세요"));
         const load = () => {
-          wrap.replaceChildren(h("div", { class: "spinner" }), h("p", {}, "그로롱 재연 영상을 불러오는 중…"));
+          const line = h("p", { role: "status" }, "그로롱 재연 영상을 불러오는 중…");
+          wrap.replaceChildren(h("div", { class: "spinner" }), line);
+          const show = setInterval(() => { // 얼마나 받았는지 보여 줘요(멈춘 건지 느린 건지 알 수 있게)
+            if (closed || line.parentNode !== wrap) return clearInterval(show);
+            const s = o.videoState ? o.videoState() : {};
+            const text = s.retrying ? `연결이 불안정해서 다시 받고 있어요… ${s.percent}%` : s.percent ? `그로롱 재연 영상을 불러오는 중… ${s.percent}%` : "그로롱 재연 영상을 불러오는 중…";
+            if (line.textContent !== text) line.textContent = text;
+          }, 400);
           pages[i].waitMs = 0; t0 = performance.now(); spent = 0;
           (o.videoUrl ? o.videoUrl() : Promise.resolve(null)).then((url) => {
+            clearInterval(show);
             if (!sec.isConnected) return;
             if (!url) {
-              wrap.replaceChildren(h("p", {}, "영상을 불러오지 못했어요. 탭해서 넘어가 주세요."),
-                o.videoUrl ? h("button", { type: "button", class: "btn secondary", onclick: (e) => { e.stopPropagation(); load(); } }, "다시 불러오기") : null);
+              const s = o.videoState ? o.videoState() : {};
+              wrap.replaceChildren(...[h("p", {}, "영상을 불러오지 못했어요. 탭해서 넘어가 주세요."),
+                s.why ? h("p", { class: "st-vwhy" }, `${s.why}${s.status ? ` (${s.status})` : ""}`) : null,
+                o.videoUrl ? h("button", { type: "button", class: "btn secondary", onclick: (e) => { e.stopPropagation(); load(); } }, "다시 불러오기") : null].filter(Boolean)); // null 을 그대로 넣으면 「null」 글자가 보여요
               pages[i].waitMs = 8000; t0 = performance.now(); spent = 0; return; // 누를 시간을 두고 넘어가요
             }
             pages[i].waitMs = 0;
