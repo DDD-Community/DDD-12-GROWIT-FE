@@ -38,15 +38,15 @@ async function json(r) {
   if (!r.ok) throw Object.assign(new Error(d.error || "잠시 문제가 생겼어요."), { status: r.status, code: d.code });
   return d;
 }
-const fetchVideo = (id, file = "") => fetchParts((n) => call(`/api/video?id=${id}&part=${n}${file ? `&file=${file}` : ""}`), { type: file === "bgm" ? "audio/mpeg" : "video/mp4" });
+const fetchVideo = (id, file, onState) => fetchParts((n, signal) => call(`/api/video?id=${id}&part=${n}${file ? `&file=${file}` : ""}`, { signal }), { type: file === "bgm" ? "audio/mpeg" : "video/mp4", onState });
 
 // 받은 영상·곡은 이 기기 Cache Storage 에 한 편만 남겨 둬요. 다시 열 때 바로 틀 수 있게(받는 동안 첫 장이 소리 없이 지나가지 않게)
 const REELS_CACHE = "growit-reels-v1";
-async function cachedFile(id, file = "") {
+async function cachedFile(id, file = "", onState) {
   const key = `/__reels/${id}/${file || "mp4"}`;
   let c = null;
   try { c = await caches.open(REELS_CACHE); const hit = await c.match(key); if (hit) return await hit.blob(); } catch { /* 캐시를 못 쓰면 그냥 받아요 */ }
-  const blob = await fetchVideo(id, file);
+  const blob = await fetchVideo(id, file, onState);
   if (c) {
     try {
       for (const req of await c.keys()) if (!new URL(req.url).pathname.startsWith(`/__reels/${id}/`)) await c.delete(req); // 예전 영상은 지워요
@@ -470,7 +470,7 @@ export function reelsView(o) {
 
   // ---------- ③ 보기 ----------
   // 완성: 영상 한 편을 바로 틀지 않고, 인스타 스토리처럼 넘겨 보는 「나의 Recap 스토리」로 보여 줘요(영상은 그 안의 한 장)
-  let videoP = null, bgmP = null;
+  let videoP = null, bgmP = null, videoState = {}; // videoState: 받은 양 · 다시 받는 중 · 못 받은 이유(스토리의 영상 장에 보여 줘요)
   function show(id, st) {
     track("reels_ready");
     const doneJob = ls.get(JOB);
@@ -479,7 +479,7 @@ export function reelsView(o) {
     markSeen(id);
     // 영상은 뒤에서 조각으로 받아 두고, 스토리의 영상 장에서 써요
     // 못 받았으면 기억하지 않아요. 영상 장에 가거나 「다시 불러오기」를 누를 때 다시 받아요
-    const video = () => videoP || (videoP = cachedFile(id).then((blob) => { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); return url; }).catch(() => { videoP = null; return null; }));
+    const video = () => videoP || (videoState = {}, videoP = cachedFile(id, "", (s) => { videoState = s; }).then((blob) => { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); return url; }).catch((e) => { videoP = null; videoState = { why: e.message, status: e.status }; return null; }));
     video();
     const r = st.result;
     const song = st.music && st.music.track ? `${st.music.track.title}${st.music.track.artist ? " · " + st.music.track.artist : ""}` : "";
@@ -490,7 +490,7 @@ export function reelsView(o) {
     const bgmSrc = () => bgmP.then((full) => (full ? { url: full, clip: false } : video().then((v) => (v ? { url: v, clip: true } : null))));
     const code = ls.get(CODE);
     const shareImage = () => import("./polaroid4.js").then((m) => m.polaroidBlob({ id, result: r, name: o.name, headers: code ? { "X-Team-Code": code } : {} }));
-    const open = () => document.querySelector("body > .st") || openStory(myStoryPages({ name: o.name, result: r, playing, chapters: st.chapters }), { videoUrl: video, bgmUrl: bgmSrc, shareImage });
+    const open = () => document.querySelector("body > .st") || openStory(myStoryPages({ name: o.name, result: r, playing, chapters: st.chapters }), { videoUrl: video, videoState: () => videoState, bgmUrl: bgmSrc, shareImage });
     // 완성 화면: 시작 화면과 같은 연출(눈 오는 밤 그로롱의 집 → 창을 확대하면 차 마시며 트리를 보는 그로롱) 뒤에 문구와 보러 가기가 떠요.
     // 누르는 순간 음악과 함께 스토리를 열어요(저절로 열지 않아요). 화면을 누르면 확대를 건너뛰어요
     const rv = (ms, cls = "") => ({ class: `lb-rv ${cls}`.trim(), style: { "--d": `${ms}ms` } });
