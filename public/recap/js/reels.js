@@ -1,3 +1,4 @@
+import { fetchParts } from "./video-parts.js";
 import { recapFetch } from "./growit-host.js";
 // 그로롱 릴스(/?reels=1): 내 사진·리캡 링크·답으로 준석님 영상 서버가 "그로롱이 대신 살아 본 내 1년" 세로 영상을 만들어요.
 //   ① 준비물 확인(사진 3장 이상. 리캡 링크는 선택) → ② 사진마다 한 줄(선택) → ③ 만들기 → 단계 보여 주기 → ④ 앱 안에서 재생
@@ -37,22 +38,7 @@ async function json(r) {
   if (!r.ok) throw Object.assign(new Error(d.error || "잠시 문제가 생겼어요."), { status: r.status, code: d.code });
   return d;
 }
-// 완성 영상을 조각(3.5MB)으로 받아 이어 붙여요
-async function fetchVideo(id, onPart, file = "") {
-  const parts = [];
-  let total = null, got = 0;
-  for (let n = 0; n < 20; n++) {
-    const r = await call(`/api/video?id=${id}&part=${n}${file ? `&file=${file}` : ""}`);
-    if (r.status === 416) break;
-    if (!r.ok) await json(r);
-    const b = await r.arrayBuffer();
-    total = total || Number(r.headers.get("X-Total")) || null;
-    parts.push(b); got += b.byteLength;
-    if (onPart) onPart(total ? got / total : 0);
-    if (!b.byteLength || (total && got >= total)) break;
-  }
-  return new Blob(parts, { type: file === "bgm" ? "audio/mpeg" : "video/mp4" });
-}
+const fetchVideo = (id, file = "") => fetchParts((n) => call(`/api/video?id=${id}&part=${n}${file ? `&file=${file}` : ""}`), { type: file === "bgm" ? "audio/mpeg" : "video/mp4" });
 
 // 받은 영상·곡은 이 기기 Cache Storage 에 한 편만 남겨 둬요. 다시 열 때 바로 틀 수 있게(받는 동안 첫 장이 소리 없이 지나가지 않게)
 const REELS_CACHE = "growit-reels-v1";
@@ -60,7 +46,7 @@ async function cachedFile(id, file = "") {
   const key = `/__reels/${id}/${file || "mp4"}`;
   let c = null;
   try { c = await caches.open(REELS_CACHE); const hit = await c.match(key); if (hit) return await hit.blob(); } catch { /* 캐시를 못 쓰면 그냥 받아요 */ }
-  const blob = await fetchVideo(id, null, file);
+  const blob = await fetchVideo(id, file);
   if (c) {
     try {
       for (const req of await c.keys()) if (!new URL(req.url).pathname.startsWith(`/__reels/${id}/`)) await c.delete(req); // 예전 영상은 지워요
@@ -492,17 +478,19 @@ export function reelsView(o) {
     if (instagramUrl && normalizeInstagramLink(ls.get(INSTAGRAM_DRAFT)) === instagramUrl) ls.set(INSTAGRAM_DRAFT, null);
     markSeen(id);
     // 영상은 뒤에서 조각으로 받아 두고, 스토리의 영상 장에서 써요
-    if (!videoP) videoP = cachedFile(id).then((blob) => { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); return url; }).catch(() => null);
+    // 못 받았으면 기억하지 않아요. 영상 장에 가거나 「다시 불러오기」를 누를 때 다시 받아요
+    const video = () => videoP || (videoP = cachedFile(id).then((blob) => { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); return url; }).catch(() => { videoP = null; return null; }));
+    video();
     const r = st.result;
     const song = st.music && st.music.track ? `${st.music.track.title}${st.music.track.artist ? " · " + st.music.track.artist : ""}` : "";
     // 소리는 시작부터 BGM 한 줄기로 깔아요. 영상 서버가 곡을 따로 주지 않아서, 완성 영상의 소리(그 BGM)를 꺼내 틀고 영상 장은 소리 없이 보여 줘요
     const playing = st.music && st.music.track && st.music.bgm === "done" ? st.music.track : null;
     // 곡 전체(mp3)를 받을 수 있으면 그걸로 끝까지 한 곡을, 아니면 영상 소리(37초쯤)를 이어 틀어요
     if (!bgmP) bgmP = cachedFile(id, "bgm").then((blob) => (blob.size > 10000 ? URL.createObjectURL(blob) : null)).catch(() => null);
-    const bgmSrc = () => bgmP.then((full) => (full ? { url: full, clip: false } : videoP.then((v) => (v ? { url: v, clip: true } : null))));
+    const bgmSrc = () => bgmP.then((full) => (full ? { url: full, clip: false } : video().then((v) => (v ? { url: v, clip: true } : null))));
     const code = ls.get(CODE);
     const shareImage = () => import("./polaroid4.js").then((m) => m.polaroidBlob({ id, result: r, name: o.name, headers: code ? { "X-Team-Code": code } : {} }));
-    const open = () => document.querySelector("body > .st") || openStory(myStoryPages({ name: o.name, result: r, playing, chapters: st.chapters }), { videoUrl: () => videoP, bgmUrl: bgmSrc, shareImage });
+    const open = () => document.querySelector("body > .st") || openStory(myStoryPages({ name: o.name, result: r, playing, chapters: st.chapters }), { videoUrl: video, bgmUrl: bgmSrc, shareImage });
     // 완성 화면: 시작 화면과 같은 연출(눈 오는 밤 그로롱의 집 → 창을 확대하면 차 마시며 트리를 보는 그로롱) 뒤에 문구와 보러 가기가 떠요.
     // 누르는 순간 음악과 함께 스토리를 열어요(저절로 열지 않아요). 화면을 누르면 확대를 건너뛰어요
     const rv = (ms, cls = "") => ({ class: `lb-rv ${cls}`.trim(), style: { "--d": `${ms}ms` } });
