@@ -146,11 +146,11 @@ export function reelsView(o) {
       try {
         const frames = opts.video ? await videoFrameFiles(opts.video, MAX_PHOTOS - photos.length) : null;
         if (gone()) return;
-        const kept = inputs.map((x) => x.value.trim());
         const r = await editPhotos(frames ? { add: frames, source: "video" } : opts);
         if (gone()) return;
         if (r.error) return toast(r.error);
         if (!r.ok) return toast(photos.length >= MAX_PHOTOS ? `장면은 ${MAX_PHOTOS}장까지 넣을 수 있어요` : "추가할 장면을 읽지 못했어요.");
+        const kept = inputs.map((x) => x.value.trim());
         if (opts.remove != null) kept.splice(opts.remove, 1);
         ls.set(NOTES, { bigId: r.bigId, notes: kept });
         track(opts.remove != null ? "reels_photo_del" : "reels_photo_add");
