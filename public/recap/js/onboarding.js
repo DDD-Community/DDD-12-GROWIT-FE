@@ -138,26 +138,30 @@ export function tutorialView({ onDone, onBack, invite, onSkip = onDone }) { // o
 
 /* ---------- 약관 동의 ---------- */
 export const CONSENT_KEY = "growit-room-consent-v1";
-export const CONSENT_VERSION = "2026-11-30-draft";
+export const CONSENT_VERSION = "2026-12-24";
 
 const DOCS = {
-  terms: { title: "이용약관 (초안)", body: [
-    ["무엇을 하는 서비스인가요", "그로잇 회고 방은 친한 친구들이 방을 만들어 한 해를 돌아보는 질문에 답하고, 모임 날 서로의 엔딩 크레딧을 함께 보는 서비스예요."],
-    ["이용", "가입 없이 쓸 수 있어요. 데이터를 불러오거나 기록을 오래 지키고 싶을 때 카카오·구글 계정을 연결할 수 있어요."],
+  terms: { title: "이용약관", body: [
+    ["무엇을 하는 서비스인가요", "그로잇 Recap은 올해 사진과 유튜브 뮤직 리캡 링크로 나만의 연말 Recap 영상을 만들고, 친한 친구들과 회고 방에서 한 해를 돌아보는 서비스예요."],
+    ["이용", "가입 없이 쓸 수 있어요. 만 14세 미만은 쓸 수 없어요. 데이터를 불러오거나 기록을 오래 지키고 싶을 때 카카오·구글 계정을 연결할 수 있어요."],
+    ["만들기 횟수", "Recap 영상은 한 사람이 하루에 만들 수 있는 횟수가 정해져 있어요. 횟수는 이 브라우저 기준으로 세요."],
     ["내가 올린 내용", "답과 사진은 내가 올린 것이고, 그 방 사람들만 볼 수 있어요. 다른 사람의 개인정보나 권리를 침해하는 내용은 올리지 않아요."],
-    ["서비스 변경과 중단", "시험 운영 중이라 기능이 바뀌거나 멈출 수 있어요. 중요한 변경은 미리 알려 드려요."],
-    ["문의", "운영팀 연락처는 공개 전에 적어 둘게요."],
+    ["Recap 영상의 음악", "Recap 영상에는 음악이 깔려서, 앱 밖으로 내려받거나 공유할 수 없어요."],
+    ["서비스 변경과 중단", "기능이 바뀌거나 멈출 수 있어요. 중요한 변경은 미리 알려 드려요."],
+    ["문의", "juneseok0107@naver.com"],
   ] },
-  privacy: { title: "개인정보 수집·이용 (초안)", body: [
-    ["모으는 것", "별명, 고른 캐릭터, 회고 질문에 올린 답과 사진, 들어간 방과 모임 시간."],
-    ["쓰는 곳", "회고 방과 엔딩 크레딧, 파티 방을 보여 주는 데만 써요. 내 데이터에 넣어 둔 것은 이 폰에만 있고, 답으로 올릴 때만 서버로 가요."],
-    ["보관 기간", "방에 마지막으로 쓴 날부터 60일 뒤에 지워요. 카카오·구글을 연결해 기록을 지키기로 하면 연결을 끊거나 탈퇴할 때까지 보관해요."],
-    ["동의하지 않으면", "회고 방을 쓸 수 없어요. 동의는 내 설정에서 언제든 거둘 수 있어요."],
+  privacy: { title: "개인정보 수집·이용", body: [
+    ["모으는 것", "별명, 고른 캐릭터, 회고 질문에 올린 답과 사진, 유튜브 뮤직 리캡 링크와 거기서 읽은 곡 목록, 음악 앱 결산 캡처를 올리면 그 그림(곡 목록만 읽고 저장하지 않아요), 만든 Recap 영상, 들어간 방과 모임 시간, 사주 궁합을 켜면 사주 여덟 글자와 띠(생일 자체는 이 폰에만 있어요), 알림을 켜면 알림을 보낼 주소, 하루 만들기 횟수와 1회권을 세기 위한 기기 번호, 링크 읽기 같은 요청을 너무 많이 보낼 때 막기 위한 IP 주소."],
+    ["쓰는 곳", "Recap 영상과 회고 방, 엔딩 크레딧, 파티 방을 보여 주는 데만 써요. 내 데이터에 넣어 둔 것은 이 폰에만 있고, 답이나 영상을 만들 때만 서버로 가요. 화면을 얼마나 썼는지는 날짜별 횟수로만 세고, 누가 했는지는 남기지 않아요."],
+    ["맡겨서 처리하는 곳", "서버와 저장소는 Amazon Web Services(서울)를 써요. 영상은 운영팀 영상 서버에서 만들고, 이때 OpenAI(미국)에 별명, 사진, 답과 사진 이야기, 곡 목록, 사주를 켰으면 사주 여덟 글자를 보내 글과 그림을 만들어요. 음악 앱 결산 캡처도 OpenAI로 읽어요. 완성된 영상 파일은 Backblaze B2(미국)에 저장해요. OpenAI에 보낸 내용의 보관 기간은 OpenAI의 개인정보 처리방침을 따라요."],
+    ["보관 기간", "방은 마지막으로 쓴 날부터 60일, 모임 날이 그보다 늦으면 모임 날부터 30일 뒤에 지워요. Recap 영상과 영상에 쓴 사진은 만든 날부터 120일 뒤에 지워요. 하루 횟수와 1회권 기록은 30일 안에 사라져요. 카카오·구글을 연결해 기록을 지키기로 하면 연결을 끊거나 탈퇴할 때까지 보관해요."],
+    ["동의하지 않으면", "회고 방과 Recap 만들기를 쓸 수 없어요. 동의를 거두거나 내 데이터를 지우고 싶으면 문의 메일로 알려 주세요."],
+    ["개인정보 보호책임자", "이준석 · juneseok0107@naver.com"],
   ] },
 };
 function docSheet(key) {
   const d = DOCS[key];
-  const s = sheet({ title: d.title, sub: "공개 전에 법률 검토를 받을 초안이에요." });
+  const s = sheet({ title: d.title });
   s.body.append(h("dl", { class: "terms-doc" }, d.body.flatMap(([t, b]) => [h("dt", {}, t), h("dd", {}, b)])));
 }
 
@@ -193,7 +197,13 @@ export function termsSheet({ onAgree }) {
     go);
   return s;
 }
-export function hasConsent() { try { const v = JSON.parse(localStorage.getItem(CONSENT_KEY) || "null"); return !!(v && v.age14 && v.terms && v.privacy); } catch { return false; } }
+export function hasConsent() { try { const v = JSON.parse(localStorage.getItem(CONSENT_KEY) || "null"); return !!(v && v.v === CONSENT_VERSION && v.age14 && v.terms && v.privacy); } catch { return false; } } // 문구가 바뀌면(버전이 다르면) 다시 동의받아요
+
+// 이미 쓰던 사람(시작한 적 있거나 들어간 방이 있음)인데 지금 버전 동의가 없으면 다시 동의 창을 띄워요.
+// 처음 온 사람은 시작·초대 흐름에서 동의받으니 여기서는 묻지 않아요.
+export function needsReconsent({ started, roomCount = 0 } = {}) {
+  return !hasConsent() && Boolean(started || roomCount > 0);
+}
 
 /* ---------- 초대 링크가 있나요? ---------- */
 export const parseRoomLink = (raw) => roomIdFromInvite(String(raw || ""));
