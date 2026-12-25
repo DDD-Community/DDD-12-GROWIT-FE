@@ -663,7 +663,7 @@ function openRecap() {
   const items = [
     { key: "qna", label: "5개 질문 답하기", ok: qnaDone() },
     // 사진은 있는데 영상용 큰 사진이 없으면(예전 버전에서 한 장이 너무 커서 빠졌어요) 한 번 더 골라 달라고 해요
-    { key: "photo", label: !miss.includes("photos") && miss.includes("big") ? "사진첩 한 번 더 불러오기" : "사진첩 불러오기", sub: !miss.includes("photos") && miss.includes("big") ? "영상용 사진이 저장되지 않았어요" : "사진 3장 이상", ok: !miss.includes("photos") && !miss.includes("big") },
+    { key: "photo", label: !miss.includes("photos") && miss.includes("big") ? "사진첩 한 번 더 불러오기" : "사진첩 불러오기", sub: !miss.includes("photos") && miss.includes("big") ? "영상용 사진이 저장되지 않았어요" : "사진 또는 영상 장면 3장 이상", ok: !miss.includes("photos") && !miss.includes("big") },
     // 음악은 선택: 안 골라도 기본 음악으로 만들어요. 막대 · n/2 는 꼭 필요한 것만 세요
     { key: "music", label: "유튜브 뮤직 리캡 불러오기", ok: hasSongs((dataItem("music") || {}).meta?.link), opt: true },
   ];
@@ -671,7 +671,7 @@ function openRecap() {
   const done = need.filter((x) => x.ok).length;
   const todo = need.filter((x) => !x.ok);
   const first = todo[0];
-  const names = todo.map((x) => (x.key === "qna" ? "5개 질문" : "사진첩")).join(", ");
+  const names = todo.map((x) => (x.key === "qna" ? "5개 질문" : "사진이나 동영상")).join(", ");
   document.querySelector(".recap-pop")?.remove();
   const close = () => { pop.classList.remove("open"); document.removeEventListener("keydown", onKey); setTimeout(() => pop.remove(), 220); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
@@ -684,13 +684,14 @@ function openRecap() {
         h("span", { class: "rp-bar" }, need.map((_, i) => h("i", { class: i < done ? "on" : "", style: { "--d": `${0.25 + i * 0.35}s` } }))),
         h("small", {}, h("b", {}, String(done)), `/${need.length}`)),
       h("h2", { id: "recap-pop-t" }, done ? "아직 데이터를 다 모으지 못했어요" : "아직 데이터를 모으지 못했어요"), // 몇 개 모았는지는 위 막대 n/2 가 보여 줘요
-      h("p", {}, "recap을 만들 수 없어요.", h("br"), `${names}${josa(names, "을", "를")} 진행해 주세요.`),
+      h("p", {}, "recap을 만들 수 없어요.", h("br"), `${names}${josa(names, "을", "를")} 준비해 주세요.`),
       h("ul", { class: "rp-list" }, items.map((x, i) => h("li", { class: x.ok ? "ok" : x.opt ? "opt" : "", style: { "--d": `${0.25 + items.slice(0, i).filter((y) => y.ok).length * 0.35}s` } }, // 완료 체크가 하나씩 차례로 켜져요
         h("span", { class: "rp-dot", "aria-hidden": "true" }, x.ok ? icon.check(11) : ""),
         h("span", { class: "grow" }, x.label, x.sub && !x.ok ? h("small", {}, ` · ${x.sub}`) : null),
         h("small", { class: "rp-state" }, x.ok ? "완료" : x.opt ? "선택" : "필요")))),
       h("button", { type: "button", class: "btn lg primary block", onclick: goNext },
         first.key === "qna" ? "5개 질문 이어서 답하기" : [h("img", { class: "egg-pop-face", src: "/recap/img/grorong/ai-card-face.png", alt: "" }), "AI 그로롱과 데이터 모으기"]),
+      first.key === "photo" ? h("button", { type: "button", class: "btn secondary block", onclick: () => { close(); go("/?reels=1"); } }, "동영상 파일로 시작하기") : null,
       h("button", { type: "button", class: "btn ghost block", onclick: close }, "나중에 할게요")));
   document.body.append(pop);
   document.addEventListener("keydown", onKey);

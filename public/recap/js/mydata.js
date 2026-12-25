@@ -69,13 +69,14 @@ export function saveItem(key, item) { const v = read(); v.items[key] = { ...item
 // 릴스 화면에서 사진 빼기 · 더하기. 작은 사진 목록(localStorage)과 영상용 큰 사진 묶음(IndexedDB)을 같은 순서로 같이 바꿔요
 //   remove: 뺄 사진 번호 · add: 더할 사진 파일들(최대 MAX_PHOTOS 장까지만)
 //   → { ok, added, skipped, removed } | { error }
-export async function editPhotos({ remove = null, add = [] } = {}) {
-  const item = dataItem("photo");
-  const meta = item && item.meta;
-  if (!meta || !Array.isArray(meta.photos)) return { error: "불러온 사진이 없어요." };
-  const big = await getBigSet(meta.bigId);
-  if (!big || big.length !== meta.photos.length) return { error: "영상용 사진을 찾지 못했어요. 사진첩에서 한 번 더 골라 주세요." };
-  const photos = [...meta.photos], bigs = [...big];
+export async function editPhotos({ remove = null, add = [], source = "" } = {}) {
+  const item = dataItem("photo") || {};
+  const meta = item.meta || {};
+  const previous = Array.isArray(meta.photos) ? meta.photos : [];
+  if (!previous.length && !add.length) return { error: "불러온 사진이 없어요." };
+  const big = previous.length ? await getBigSet(meta.bigId) : [];
+  if (!big || big.length !== previous.length) return { error: "영상용 사진을 찾지 못했어요. 사진첩에서 한 번 더 골라 주세요." };
+  const photos = [...previous], bigs = [...big];
   let rep = meta.rep || 0, removed = false;
   if (remove !== null && photos[remove]) {
     if (photos.length <= 1) return { error: "사진은 1장 이상 있어야 해요." };
@@ -90,14 +91,14 @@ export async function editPhotos({ remove = null, add = [] } = {}) {
       const x = await readExif(f);
       const src = await shrinkPhoto(f, { side: 320, bytes: 60_000 });
       const b = await shrinkPhoto(f, { side: BIG_SIDE, bytes: BIG_BYTES }).catch(() => src); // 크게 못 만들면 작은 사진으로 대신해요
-      photos.push({ src, taken: x.taken, ...(x.gps ? { gps: { lat: Math.round(x.gps.lat * 100) / 100, lng: Math.round(x.gps.lng * 100) / 100 } } : {}) });
+      photos.push({ src, taken: x.taken, ...(source === "video" ? { source } : {}), ...(x.gps ? { gps: { lat: Math.round(x.gps.lat * 100) / 100, lng: Math.round(x.gps.lng * 100) / 100 } } : {}) });
       bigs.push(b); added++;
     } catch { skipped++; }
   }
   if (!removed && !added) return { ok: false, added, skipped, removed };
   const bigId = `ph-${Date.now()}`;
   if (!(await putBigSet(bigId, bigs))) return { error: "사진을 저장하지 못했어요. 폰 저장 공간을 확인해 주세요." };
-  const photo = removed && (meta.rep || 0) === remove ? photos[0].src : item.photo; // 대표 사진을 뺐으면 첫 장으로
+  const photo = removed && (meta.rep || 0) === remove ? photos[0].src : item.photo || photos[0].src; // 대표 사진을 뺐으면 첫 장으로
   if (!saveItem("photo", { ...item, photo, meta: { ...meta, photos, sum: summarize(photos, YEAR), bigId, rep } })) return { error: "사진을 저장하지 못했어요." };
   keepOnly(bigId);
   return { ok: true, added, skipped, removed, bigId };

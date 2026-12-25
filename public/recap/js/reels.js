@@ -16,6 +16,7 @@ import { bgmChoices, pickBgm, bgmNeedsRefresh, normalizeInstagramLink, videoFiel
 import { keepOwner } from "./video-owner.js";
 import { deviceId } from "./device-id.js";
 import { mountReelsWaitAd } from "./reels-ad.js";
+import { videoFrameFiles } from "./reels-video-file.js";
 
 const JOB = "growit-reels-v1";       // 만들던 영상 번호 { id, at, photos } (화면을 나갔다 와도 이어서 기다려요. photos = 실제 사진을 영상에 넣었는지)
 const SHOW = "growit-reels-show-photos"; // 「영상에 내 사진도 보여 주기」 켰는지(기본 꺼짐)
@@ -76,17 +77,18 @@ export function reelsView(o) {
   let next = "";
   let refreshed = false; // 링크 다시 읽기는 화면당 한 번만
   let remaking = !!o.fresh; // 「다시 만들기」로 왔어요: 고치는 화면에서 음악(BGM 곡 · 리캡 링크)도 다시 고를 수 있어요
+  let mediaBusy = false;
   let sending = false; // 영상을 보내는 중이면 늦게 온 값으로 다시 그리지 않아요(만들기 버튼이 새로 생겨 두 번 보내지 않게)
   // 늦게 온 값(방 답 · 링크 다시 읽기)으로 다시 그릴 때, 사진 한 줄을 쓰는 중이면 다 쓰고 칸을 떠날 때까지 미뤄요
   // (다시 그리면 입력칸이 새로 만들어져서, 쓰던 칸과 키보드가 사라져요)
   let redrawWait = false;
   const typing = () => !!document.activeElement?.matches(".rl-note, .rl-lb-note, #rl-instagram");
   function redrawSoon() {
-    if (gone() || sending || (ls.get(JOB) && !remaking)) return; // 「다시 만들기」 중이면 영상이 있어도 고치는 화면을 다시 그려요
+    if (gone() || sending || mediaBusy || (ls.get(JOB) && !remaking)) return; // 「다시 만들기」 중이면 영상이 있어도 고치는 화면을 다시 그려요
     if (!typing()) return draw();
     if (redrawWait) return;
     redrawWait = true;
-    const later = () => setTimeout(() => { if (typing()) return; document.removeEventListener("focusout", later); redrawWait = false; if (!gone() && !sending && (!ls.get(JOB) || remaking)) draw(); }, 0);
+    const later = () => setTimeout(() => { if (typing()) return; document.removeEventListener("focusout", later); redrawWait = false; if (!gone() && !sending && !mediaBusy && (!ls.get(JOB) || remaking)) draw(); }, 0);
     document.addEventListener("focusout", later);
   }
   o.nextFromRooms().then((t) => { next = t || ""; redrawSoon(); }).catch(() => {});
@@ -127,33 +129,57 @@ export function reelsView(o) {
       : f.missing.includes("big") ? "영상용 큰 사진이 없어요. 사진을 한 번 더 골라 주세요" : `사진 ${f.count}장`;
     const recapSub = musicItem ? "링크 주소가 저장돼 있지 않아요. 다시 붙여 넣으면 많이 들은 곡이 깔려요" : "붙이면 올해 많이 들은 곡이 깔려요. 없으면 기본 음악으로 만들어요";
 
-    const inputs = photos.map((p, i) => h("input", { class: "input rl-note", type: "text", maxlength: STORY_MAX, value: notes[i] || "", placeholder: photoLine(p) || "이 사진의 한 줄 (선택)", "aria-label": `${i + 1}번째 사진 한 줄` }));
+    const hasVideo = photos.some((p) => p.source === "video");
+    const mediaLabel = (photo) => photo.source === "video" ? "영상 장면" : "사진";
+    const inputs = photos.map((p, i) => h("input", { class: "input rl-note", type: "text", maxlength: STORY_MAX, value: notes[i] || "", placeholder: photoLine(p) || `이 ${mediaLabel(p)}의 한 줄 (선택)`, "aria-label": `${i + 1}번째 ${mediaLabel(p)} 한 줄` }));
     const saveNotes = () => ls.set(NOTES, { bigId, notes: inputs.map((x) => x.value.trim()) });
     // 글자를 칠 때마다 저장해요(change 만 들으면, 칸을 떠나기 전에 화면이 다시 그려질 때 쓴 글이 사라져요)
     inputs.forEach((x) => { x.addEventListener("input", saveNotes); x.addEventListener("change", saveNotes); });
 
-    // 사진 빼기 · 더하기(최대 MAX_PHOTOS장). 쓴 한 줄도 같은 자리에 맞춰 옮겨요. 사진첩 원본은 그대로예요
-    let busy = false;
+    // 사진과 영상 장면이 같은 목록과 한 줄을 공유해요.
     async function edit(opts) {
-      if (busy) return;
-      busy = true; addBtn.disabled = true;
+      if (mediaBusy || sending) return;
+      mediaBusy = true;
+      for (const button of [addBtn, addVideo, make, ...body.querySelectorAll(".rl-needs button")]) button.disabled = true;
+      if (opts.video) addVideo.textContent = "동영상 장면 읽는 중…";
       if (opts.add) addBtn.lastChild.textContent = "사진 읽는 중…";
-      const kept = inputs.map((x) => x.value.trim());
-      const r = await editPhotos(opts);
-      busy = false;
-      if (r.error) { toast(r.error); return draw(); }
-      if (!r.ok) { if (r.skipped) toast(`사진은 ${MAX_PHOTOS}장까지 넣을 수 있어요`); return draw(); }
-      if (opts.remove != null) kept.splice(opts.remove, 1);
-      ls.set(NOTES, { bigId: r.bigId, notes: kept });
-      track(opts.add ? "reels_photo_add" : "reels_photo_del");
-      toast(r.removed ? "사진을 뺐어요. 사진첩 원본은 그대로예요" : `사진 ${r.added}장을 더했어요${r.skipped ? ` · ${r.skipped}장은 ${MAX_PHOTOS}장이 넘어서 뺐어요` : ""}`);
-      draw();
+      try {
+        const frames = opts.video ? await videoFrameFiles(opts.video, MAX_PHOTOS - photos.length) : null;
+        if (gone()) return;
+        const kept = inputs.map((x) => x.value.trim());
+        const r = await editPhotos(frames ? { add: frames, source: "video" } : opts);
+        if (gone()) return;
+        if (r.error) return toast(r.error);
+        if (!r.ok) return toast(photos.length >= MAX_PHOTOS ? `장면은 ${MAX_PHOTOS}장까지 넣을 수 있어요` : "추가할 장면을 읽지 못했어요.");
+        if (opts.remove != null) kept.splice(opts.remove, 1);
+        ls.set(NOTES, { bigId: r.bigId, notes: kept });
+        track(opts.remove != null ? "reels_photo_del" : "reels_photo_add");
+        toast(r.removed ? `${mediaLabel(photos[opts.remove])}을 제외했어요`
+          : `${frames ? "영상 장면" : "사진"} ${r.added}장을 더했어요${r.skipped ? ` · ${r.skipped}장은 추가하지 못했어요` : ""}`);
+      } catch (error) {
+        if (!gone()) toast(error.message || "장면을 불러오지 못했어요.");
+      } finally {
+        mediaBusy = false;
+        if (!gone()) draw();
+      }
     }
     const full = photos.length >= MAX_PHOTOS;
     const picker = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: () => { const fs = [...picker.files]; picker.value = ""; if (fs.length) edit({ add: fs }); } });
     const addBtn = h("button", { type: "button", class: "btn secondary block rl-add", disabled: full, onclick: () => picker.click() },
       icon.plus(16), h("span", {}, full ? `사진 ${MAX_PHOTOS}장이 다 찼어요` : `사진 더하기 (${photos.length}/${MAX_PHOTOS})`));
     const addRow = h("div", { class: "rl-add-row" }, addBtn, picker);
+
+    const videoPicker = h("input", { type: "file", accept: "video/*,.mp4,.mov,.m4v,.webm", hidden: true, onchange: () => {
+      const file = videoPicker.files[0];
+      videoPicker.value = "";
+      if (file) edit({ video: file });
+    } });
+    const addVideo = h("button", { type: "button", class: "btn secondary block", disabled: full, onclick: () => videoPicker.click() }, icon.plus(16), "동영상 파일 추가");
+    const videoField = h("div", { class: "field" },
+      addVideo, videoPicker,
+      h("p", { class: "field-desc" }, full
+        ? `장면 ${MAX_PHOTOS}장이 찼어요. 기존 장면을 빼면 동영상을 추가할 수 있어요.`
+        : "기기에 저장한 인스타 릴스나 동영상을 골라요. 대표 장면을 최대 3장 뽑아 Recap에 써요. MP4·MOV·WebM 파일을 넣을 수 있어요."));
 
     // 사진 크게 보기: 처음엔 작은 사진, 영상용 큰 사진을 꺼내 오면 바꿔 끼워요. ← → · Esc · 바깥 누르기
     //   아래 칸에 바로 그 사진의 한 줄을 적어요(목록의 칸과 같은 값이에요). 엔터를 누르면 다음 사진으로 넘어가요
@@ -162,7 +188,7 @@ export function reelsView(o) {
       let i = start;
       const img = h("img", { class: "rl-lb-img", alt: "" });
       const when = h("small", { class: "rl-lb-when" });
-      const note = h("input", { class: "input rl-lb-note", type: "text", maxlength: STORY_MAX, enterkeyhint: "next", placeholder: "이 사진의 한 줄을 남겨 주세요 (선택)", autocomplete: "off" });
+      const note = h("input", { class: "input rl-lb-note", type: "text", maxlength: STORY_MAX, enterkeyhint: "next", placeholder: "이 장면의 한 줄을 남겨 주세요 (선택)", autocomplete: "off" });
       note.addEventListener("input", () => { inputs[i].value = note.value; });
       note.addEventListener("change", saveNotes);
       note.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); saveNotes(); if (photos.length > 1 && i < photos.length - 1) go(1); else note.blur(); } });
@@ -173,7 +199,7 @@ export function reelsView(o) {
         when.textContent = photoLine(photos[i]) || "";
         when.hidden = !when.textContent;
         note.value = inputs[i].value;
-        note.setAttribute("aria-label", `${i + 1}번째 사진 한 줄`);
+        note.setAttribute("aria-label", `${i + 1}번째 ${mediaLabel(photos[i])} 한 줄`);
         count.textContent = `${i + 1} / ${photos.length}`;
       };
       const go = (d) => { i = (i + d + photos.length) % photos.length; show(); };
@@ -221,7 +247,7 @@ export function reelsView(o) {
     const instagramField = h("div", { class: "field" },
       h("label", { for: "rl-instagram" }, "인스타그램 링크 ", h("span", { class: "muted" }, "(선택)")),
       instagram,
-      h("p", { id: "rl-instagram-help", class: "field-desc" }, "이 기기에서 Recap을 다시 만들 때 링크를 불러와요."),
+      h("p", { id: "rl-instagram-help", class: "field-desc" }, "다시 만들 때 링크를 불러와요. 영상 장면을 쓰려면 동영상 파일을 골라 주세요."),
       instagramError);
     // 하루에 만들 수 있는 수가 정해져 있어서, 누르면 한 번 더 확인해요(사진·한 줄을 다 보고 만들게)
     const once = h("div", { class: "rl-once", role: "note" },
@@ -258,8 +284,8 @@ export function reelsView(o) {
     // 실제 사진 → 그로롱 재연: 켜면 장면마다 내 사진이 1초쯤 나온 뒤 그로롱 그림으로 바뀌어요(기본 꺼짐, 영상 서버 showPhotos)
     const showBox = h("input", { type: "checkbox", role: "switch", "aria-describedby": "rl-show-sub", checked: ls.get(SHOW) === true ? true : null, onchange: (e) => ls.set(SHOW, e.target.checked || null) });
     const showRow = h("label", { class: "rl-show surface" },
-      h("span", { class: "grow" }, h("b", {}, "영상에 내 사진도 보여 주기"),
-        h("small", { id: "rl-show-sub" }, "켜면 내 사진 원본이 영상에 그대로 보일 수 있어요.")),
+      h("span", { class: "grow" }, h("b", {}, hasVideo ? "영상에 선택한 장면도 보여 주기" : "영상에 내 사진도 보여 주기"),
+        h("small", { id: "rl-show-sub" }, hasVideo ? "켜면 선택한 사진과 영상 장면이 Recap에 직접 보여요." : "켜면 내 사진 원본이 영상에 그대로 보일 수 있어요.")),
       h("span", { class: "switch" }, showBox, h("i", { "aria-hidden": "true" })));
     const make = h("button", { type: "button", class: "btn lg primary block", disabled: !f.ready, onclick: () => confirmPop() }, ...makeLabel());
 
@@ -293,13 +319,14 @@ export function reelsView(o) {
       f.ready && f.fields.recap ? null : h("ul", { class: "rl-needs surface" },
         photoOk ? null : need("photo", "📷 사진 3~10장", photoSub, false),
         f.fields.recap ? null : need("music", "🎵 리캡 링크 (선택)", recapSub, false)),
-      photos.length ? h("section", { class: "section" }, h("h2", { class: "section-title" }, "사진마다 한 줄을 남겨 주세요"),
+      photos.length ? h("section", { class: "section" }, h("h2", { class: "section-title" }, hasVideo ? "장면마다 한 줄을 남겨 주세요" : "사진마다 한 줄을 남겨 주세요"),
         h("p", { class: "field-desc" }, `한 줄씩 써 두면 올해를 더 잘 기억할 수 있어요. 그로롱이 그 말을 보고 장면을 만들어요. (선택 · ${STORY_MAX}자까지)`),
         h("ol", { class: "rl-photos" }, photos.map((p, i) => h("li", {},
-          h("button", { type: "button", class: "rl-thumb", "aria-label": `${i + 1}번째 사진 크게 보기`, onclick: () => viewPhoto(i) }, h("img", { src: p.src, alt: "" })),
+          h("button", { type: "button", class: "rl-thumb", "aria-label": `${i + 1}번째 ${mediaLabel(p)} 크게 보기`, onclick: () => viewPhoto(i) }, h("img", { src: p.src, alt: "" })),
           inputs[i],
-          h("button", { type: "button", class: "icon-btn rl-del", "aria-label": `${i + 1}번째 사진 빼기`, onclick: () => edit({ remove: i }) }, icon.close(16))))),
+          h("button", { type: "button", class: "icon-btn rl-del", "aria-label": `${i + 1}번째 ${mediaLabel(p)} 빼기`, onclick: () => edit({ remove: i }) }, icon.close(16))))),
         addRow) : null,
+      videoField,
       musicSec,
       instagramField,
       // 생일(5개 질문 ⑤)을 아직 안 넣었으면: 넣으면 Recap 마지막에 2027 운세가 나와요
@@ -309,7 +336,7 @@ export function reelsView(o) {
         icon.back(16)),
       photos.length ? showRow : null,
       once, err, make,
-      h("p", { class: "muted rl-privacy" }, "만들 때만 사진(줄인 사본)과 한 줄, 모아 둔 답이 팀 영상 서버로 가요. BGM이 원곡이라 영상은 방 친구들끼리만 봐 주세요."));
+      h("p", { class: "muted rl-privacy" }, "만들 때 사진과 동영상에서 뽑은 장면의 줄인 사본, 한 줄과 답이 팀 영상 서버로 가요. BGM이 원곡이라 영상은 방 친구들끼리만 봐 주세요."));
 
     let starting = false;
     async function start(perm, instagramUrl) {

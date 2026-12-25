@@ -19,6 +19,7 @@ export const ANSWER_MAX = 12, ANSWER_LABEL = 20, ANSWER_VALUE = 80;
 
 const INSTAGRAM_HOSTS = new Set(["instagram.com", "www.instagram.com", "m.instagram.com"]);
 const INSTAGRAM_MEDIA = /^\/(?:(?:p|reel|reels|tv)\/|share\/(?:(?:p|reel)\/)?)[\w-]+$/;
+const INSTAGRAM_OWNED_MEDIA = /^\/([a-z\d_][a-z\d_.]{0,29})\/((?:p|reel|reels|tv)\/[\w-]+)$/i;
 const INSTAGRAM_PROFILE = /^\/[a-z\d_](?:[a-z\d_.]{0,28}[a-z\d_])?$/i;
 const INSTAGRAM_RESERVED = new Set(["accounts", "direct", "explore", "p", "reel", "reels", "share", "stories", "tv"]);
 
@@ -28,7 +29,9 @@ export function normalizeInstagramLink(value) {
   let url;
   try { url = new URL(value.trim()); } catch { return ""; }
   if (url.protocol !== "https:" || !INSTAGRAM_HOSTS.has(url.hostname) || url.port || url.username || url.password) return "";
-  const path = url.pathname.replace(/\/$/, "");
+  let path = url.pathname.replace(/\/$/, "");
+  const ownedMedia = path.match(INSTAGRAM_OWNED_MEDIA);
+  if (ownedMedia && !INSTAGRAM_RESERVED.has(ownedMedia[1].toLowerCase())) path = `/${ownedMedia[2]}`;
   const media = INSTAGRAM_MEDIA.test(path);
   const profile = INSTAGRAM_PROFILE.test(path) && !INSTAGRAM_RESERVED.has(path.slice(1).toLowerCase());
   return media || profile ? `https://www.instagram.com${path}/` : "";
