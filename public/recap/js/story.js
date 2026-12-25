@@ -464,20 +464,29 @@ export function openStory(pages, o = {}) {
         me("st-wave small"));
 
       case "video": {
-        const wrap = h("div", { class: "st-video" }, h("div", { class: "spinner" }), h("p", {}, "그로롱 재연 영상을 불러오는 중…"));
+        const wrap = h("div", { class: "st-video" });
         const sec = h("section", { class: "st-dark" }, h("div", { class: "st-oval st-in light" }, "그로롱이 대신 살아 본 나의 1년"), wrap,
           h("p", { class: "st-privacy" }, "BGM이 원곡이라 팀 안에서만 봐 주세요"));
-        (o.videoUrl ? o.videoUrl() : Promise.resolve(null)).then((url) => {
-          if (!sec.isConnected) return;
-          if (!url) { wrap.replaceChildren(h("p", {}, "영상을 불러오지 못했어요. 탭해서 넘어가 주세요.")); pages[i].waitMs = 3000; t0 = performance.now(); spent = 0; return; }
-          pages[i].waitMs = 0;
-          const v = h("video", { src: url, playsinline: true, autoplay: true, controlslist: "nodownload nofullscreen", disablepictureinpicture: true });
-          v.muted = true; // 소리는 처음부터 깔린 BGM 이 맡아요(영상 소리를 겹쳐 틀지 않아요)
-          v.playbackRate = rate;
-          v.addEventListener("ended", () => { if (stage.contains(v)) next(); }); // 막대가 먼저 넘겼으면 두 번 넘기지 않아요
-          wrap.replaceChildren(v, h("p", { class: "st-vhint", "aria-hidden": "true" }, "탭하면 다음 장면, 옆으로 밀면 영상 건너뛰기"));
-          v.play().catch(() => {});
-        });
+        const load = () => {
+          wrap.replaceChildren(h("div", { class: "spinner" }), h("p", {}, "그로롱 재연 영상을 불러오는 중…"));
+          pages[i].waitMs = 0; t0 = performance.now(); spent = 0;
+          (o.videoUrl ? o.videoUrl() : Promise.resolve(null)).then((url) => {
+            if (!sec.isConnected) return;
+            if (!url) {
+              wrap.replaceChildren(h("p", {}, "영상을 불러오지 못했어요. 탭해서 넘어가 주세요."),
+                o.videoUrl ? h("button", { type: "button", class: "btn secondary", onclick: (e) => { e.stopPropagation(); load(); } }, "다시 불러오기") : null);
+              pages[i].waitMs = 8000; t0 = performance.now(); spent = 0; return; // 누를 시간을 두고 넘어가요
+            }
+            pages[i].waitMs = 0;
+            const v = h("video", { src: url, playsinline: true, autoplay: true, controlslist: "nodownload nofullscreen", disablepictureinpicture: true });
+            v.muted = true; // 소리는 처음부터 깔린 BGM 이 맡아요(영상 소리를 겹쳐 틀지 않아요)
+            v.playbackRate = rate;
+            v.addEventListener("ended", () => { if (stage.contains(v)) next(); }); // 막대가 먼저 넘겼으면 두 번 넘기지 않아요
+            wrap.replaceChildren(v, h("p", { class: "st-vhint", "aria-hidden": "true" }, "탭하면 다음 장면, 옆으로 밀면 영상 건너뛰기"));
+            v.play().catch(() => {});
+          });
+        };
+        load();
         return sec;
       }
 
