@@ -1,117 +1,99 @@
-// Recap 마을(3D)의 그로롱: 도형으로 만든 캐릭터 대신 실제 그로롱 가족 그림을 마을에 세워요.
-//   · 판 하나가 늘 카메라 쪽을 봐요(빌보드). 어느 쪽에서 봐도 그로롱 얼굴이 보여요
-//   · 판에는 그때그때 그려요: 4방향 그로롱 그림(앞 · 뒤 · 왼쪽 · 오른쪽)을 나눠 팔다리를 움직여요.
-//     카메라를 보면 앞모습, 등을 돌리면 뒷모습, 그 사이는 옆모습. 행동(손 흔들기 · 만세 · 춤)은 팔 각도로
+// Recap 마을(3D)의 그로롱: 실제 그로롱 가족 그림을 부풀려 만든 입체 캐릭터예요.
+//   · 모양 · 색은 public/img/grorong/model/<key>.bin · webp(scripts/build-grorong-3d.py 가 가족 그림의 앞 · 옆 · 뒤로 만들어요)
+//   · 뼈 6개(몸 · 머리 · 두 팔 · 두 다리)로 움직여요. 마을의 노을빛 · 그림자를 집 · 소품과 똑같이 받아요
+//   · 걸을 때는 가는 쪽을 보고, 멈추면 얼굴이 보이게 카메라 쪽으로 비스듬히 돌아서요
 //   · 옛 캐릭터 번호도 가족 10종 중 하나로 바꿔 보여 줘요(방 화면과 같은 캐릭터)
-// town.js 의 animate 가 쓰는 자리(inner · head · legL · legR · armL · armR)는 그대로 두어서 다른 코드는 바꾸지 않아도 돼요.
 import * as THREE from "/recap/vendor/three.module.min.js";
-import { drawGrorong } from "./grorong.js";
 import { toFamily, BUDDIES } from "./pixel.js";
-import { ball, box, cyl, cone, at, mat } from "./party.js";
+import { parseModel, poseFor, faceTo, wrap, REST, BODY, HEAD, ARM_L, ARM_R, LEG_L, LEG_R } from "./grorong-rig.js";
+import { ball, cone, cyl, at, mat, box } from "./party.js";
 
-const CW = 256, CH = 352, BASE = 338, PX = 284; // 그림판 크기 · 발 자리 · 캐릭터 키(px). 폴짝 뛰어도 머리가 잘리지 않게 위를 넉넉히
-export const GRORONG_H = 1.9;                    // 마을에서 캐릭터 키(옛 도형 캐릭터와 같아서 이름표 · 말풍선 자리가 그대로예요)
-const U = GRORONG_H / PX;
-const UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), yawQ = new THREE.Quaternion();
+export const GRORONG_H = 1.9; // 마을에서 캐릭터 키(더듬이 끝까지). 이름표 · 말풍선 자리가 이 키에 맞춰져 있어요
+const DIR = "/recap/img/grorong/model/";
+// 재질: 물방울 · 파도 · 수정은 반들반들, 강철은 금속, 나머지는 말랑한 무광
+const SKIN = { bangul: [0.5, 0], pado: [0.5, 0], sujeong: [0.48, 0], gangcheol: [0.36, 0.25], chorong: [0.45, 0] };
 
-// 파티 소품(모자 · 목도리 · 고깔): 그림 판에 붙여서 판과 같이 카메라를 봐요
-function addHat(head, plane, hat) {
-  if (hat === 1) { const cap = at(cone(0.3, 0.5, 0xe7000b, 14), 0.06, 0.62, 0); cap.rotation.z = -0.3; head.add(cap, at(ball(0.09, 0xffffff, 10), 0.2, 0.86, 0), at(cyl(0.34, 0.34, 0.1, 0xffffff, 16), 0, 0.4, 0)); }
-  if (hat === 2) { const sc = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.08, 8, 20), mat(0xe7000b)); sc.rotation.x = Math.PI / 2; sc.position.set(0, 0.8, 0.06); plane.add(sc, at(box(0.12, 0.3, 0.06, 0xe7000b), 0.16, 0.64, 0.3)); }
-  if (hat === 3) head.add(at(cone(0.2, 0.5, 0xffd84d, 12), 0, 0.66, 0), at(ball(0.07, 0xff5d73, 8), 0, 0.92, 0));
+/* ---------- 모델 불러오기 ---------- */
+// 제 색을 조금 스스로 내요. 노을빛에는 파란빛이 적어서 그만큼 푸르게 채워요(물방울 · 파도가 잿빛이 되지 않고, 그늘은 서늘해 보여요)
+const OWN = new THREE.Color().setRGB(0.48, 0.58, 0.68, THREE.LinearSRGBColorSpace);
+const models = new Map();
+function loadModel(key) { // 같은 캐릭터는 모양 · 색을 같이 써요
+  if (!models.has(key)) models.set(key, (async () => {
+    const [buf, tex] = await Promise.all([fetch(`${DIR}${key}.bin`).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }), new THREE.TextureLoader().loadAsync(`${DIR}${key}.webp`)]);
+    const M = parseModel(buf), geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(M.pos, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(M.nor, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(M.uv, 2));
+    geo.setAttribute("skinIndex", new THREE.BufferAttribute(M.skinIndex, 4)); geo.setAttribute("skinWeight", new THREE.BufferAttribute(M.skinWeight, 4)); geo.setIndex(new THREE.BufferAttribute(M.idx, 1));
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const [roughness, metalness] = SKIN[key] || [0.62, 0];
+    const material = new THREE.MeshStandardMaterial({ map: tex, color: 0xc6c6c6, roughness, metalness, emissive: OWN, emissiveMap: tex });
+    return { geo, material, meta: M.meta };
+  })().catch((e) => { models.delete(key); throw e; }));
+  return models.get(key);
 }
 
-/* 리액션 포즈(안녕 · 짠 · 춤 · 폭죽 · 하트): 캐릭터마다 그린 포즈 그림(public/img/grorong/act/<key>-<act>.png, 300×300)
-   팔 각도로 흉내 내는 대신 이 그림을 통째로 그리고, 리액션마다 다르게 움직여요(손 흔들기 · 쨍 튀기 · 좌우 춤 · 펑 점프 · 두근두근).
-   그림이 아직 안 왔으면 예전처럼 팔 각도로 해요 */
-export const POSE_ACTS = ["wave", "cheers", "dance", "pop", "heart"];
-const ACT_IMG = {};
-function actPose(key, act) {
-  if (typeof Image !== "function") return null;
-  const id = `${key}-${act}`;
-  let r = ACT_IMG[id];
-  if (!r) {
-    r = ACT_IMG[id] = { ready: false };
-    const img = new Image();
-    img.onload = () => { // 발끝 줄 · 발 가운데 · 키(투명하지 않은 칸)를 한 번 재요
-      try {
-        const w = img.naturalWidth, h = img.naturalHeight, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-        const x = cv.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
-        const d = x.getImageData(0, 0, w, h).data, on = (i, j) => d[(j * w + i) * 4 + 3] > 40;
-        let top = -1, bot = -1;
-        for (let j = 0; j < h && top < 0; j++) for (let i = 0; i < w; i++) if (on(i, j)) { top = j; break; }
-        for (let j = h - 1; j >= 0 && bot < 0; j--) { let n = 0; for (let i = 0; i < w; i++) if (on(i, j)) n++; if (n >= 6) bot = j; }
-        // 발 가운데: 발끝에서 조금 위(키의 8%) 줄들의 칠해진 칸 평균
-        let sum = 0, cnt = 0; for (let j = Math.round(bot - (bot - top) * 0.08); j <= bot; j++) for (let i = 0; i < w; i++) if (on(i, j)) { sum += i; cnt++; }
-        Object.assign(r, { img, top, bot, cx: cnt ? sum / cnt : w / 2, ready: bot > top });
-      } catch { r.failed = true; }
-    };
-    img.onerror = () => { r.failed = true; };
-    img.src = `/recap/img/grorong/act/${id}.png`;
+/* ---------- 파티 소품(산타 모자 · 목도리 · 고깔) ---------- */
+function addHat(head, body, hat, { headTop, neck }) {
+  const top = headTop - neck;
+  if (hat === 1) { const g = new THREE.Group(), cap = at(cone(0.3, 0.5, 0xe7000b, 18), 0.06, 0.24, 0); cap.rotation.z = -0.3; g.add(cap, at(ball(0.09, 0xffffff, 10), 0.2, 0.48, 0), at(cyl(0.34, 0.34, 0.1, 0xffffff, 20), 0, 0.02, 0)); g.position.y = top + 0.02; head.add(g); }
+  if (hat === 2) { const sc = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.08, 10, 28), mat(0xe7000b)); sc.rotation.x = Math.PI / 2; sc.position.y = neck - 0.02; body.add(sc, at(box(0.12, 0.3, 0.06, 0xe7000b), 0.16, neck - 0.18, 0.3)); }
+  if (hat === 3) head.add(at(cone(0.2, 0.5, 0xffd84d, 18), 0, top + 0.24, 0), at(ball(0.07, 0xff5d73, 10), 0, top + 0.5, 0));
+}
+
+let blobTex = null;
+function contactShadow() { // 발밑 그늘(가운데가 진하고 가장자리가 풀려요). 햇빛 그림자를 끈 가벼운 모드 · 집 안에서도 발이 바닥에 붙어 보여요
+  if (!blobTex) {
+    const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    r.addColorStop(0, "rgba(40,24,14,.62)"); r.addColorStop(0.5, "rgba(40,24,14,.3)"); r.addColorStop(1, "rgba(40,24,14,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c);
   }
-  return r.ready ? r : null;
-}
-// 리액션별 움직임: e = 시작하고 지난 초. 돌려주는 값 { lift(px), rot(라디안, 발 기준), sx, sy(늘였다 줄이기), flip }
-function actMotion(act, e) {
-  if (e < 0) return { lift: 0, rot: 0, sx: 1, sy: 1, flip: false }; // 움직임 줄이기: 포즈만
-  const pop = e < 0.14 ? 1 - Math.sin((e / 0.14) * Math.PI) * 0.12 : 1; // 포즈가 바뀌는 순간 살짝 눌렸다 펴져요
-  let lift = 0, rot = 0, sx = 1, sy = pop, flip = false;
-  if (act === "wave") { rot = Math.sin(e * 7) * 0.07; lift = Math.abs(Math.sin(e * 7)) * 4; }
-  else if (act === "cheers") { const b = Math.abs(Math.sin(e * 8.5)); lift = b * 26; sy *= 1 + (b - 0.5) * 0.08; sx = 2 - sy; rot = Math.sin(e * 8.5) * 0.05; }
-  else if (act === "dance") { const s = Math.sin(e * 6.5); rot = s * 0.16; lift = Math.abs(Math.cos(e * 6.5)) * 18; flip = s < 0; }
-  else if (act === "pop") {
-    const c = e % 1.1; // 쪼그렸다가 펑! 뛰어올라 착지(두 번)
-    if (c < 0.22) { const k = Math.sin((c / 0.22) * Math.PI); sy = 1 - k * 0.2; sx = 1 + k * 0.14; }
-    else if (c < 0.82) { const k = (c - 0.22) / 0.6; lift = Math.sin(k * Math.PI) * 60; sy = 1 + Math.sin(k * Math.PI) * 0.08 * (k < 0.5 ? 1 : 0.3); sx = 2 - sy; rot = Math.sin(k * Math.PI * 2) * 0.06; }
-    else { const k = Math.sin(((c - 0.82) / 0.28) * Math.PI); sy = 1 - k * 0.12; sx = 1 + k * 0.08; }
-  }
-  else if (act === "heart") { const beat = Math.pow(Math.max(0, Math.sin(e * 7)), 4); sx = sy = 1 + beat * 0.06; rot = Math.sin(e * 2.6) * 0.06; lift = beat * 5; }
-  return { lift, rot, sx, sy: sy * (act === "cheers" ? 1 : pop), flip };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.95), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.06; return m;
 }
 
+/**
+ * 그로롱 한 명. 돌려준 그룹의 userData:
+ *   inner = 몸과 같이 도는 자리(손에 든 소품을 여기에 달아요)
+ *   pose({ dt, t, ph, walk, act, actT, hop, lim, camera, reduce }) = 매 장면 부르면 자세 · 보는 쪽이 부드럽게 바뀌어요
+ *   dispose() = 마을을 떠날 때 뼈 자료를 비워요
+ */
 export function makeGrorong3d(look, hat) {
-  const fam = BUDDIES[toFamily(look)], famKey = fam && fam.family ? fam.key.slice(2) : "";
-  const lk = toFamily(look);
-  const c = document.createElement("canvas"); c.width = CW; c.height = CH;
-  const g2 = c.getContext("2d");
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const geo = new THREE.PlaneGeometry(CW * U, CH * U); geo.translate(0, (CH * U) / 2 - (CH - BASE) * U, 0); // 판 아래쪽 발 자리가 바닥(0)에 오게
-  const plane = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide }));
-  const head = new THREE.Group(); head.position.set(0, 1.12, 0.04); plane.add(head);
-  addHat(head, plane, hat);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18 }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02;
-  const inner = new THREE.Group(); inner.add(plane);
-  const g = new THREE.Group(); g.add(shadow, inner);
-  let last = -1;
-  /* 한 장면 그리기. t(초) · walk(걷는 정도 0~1) · side(옆모습으로 돌아선 정도 0~1) · back(뒤로 돌아선 정도 0~1) · flip(왼쪽 보기) · hop(0~1 폴짝) · arms(팔 각도 { l, r } 또는 null) · camera(판을 돌릴 카메라)
-     판 돌리기는 매번, 그림은 1/30초에 한 번만 새로 그려요 */
-  function update({ t = 0, walk = 0, side = 0, back = 0, flip = false, hop = 0, arms = null, act = "", actT = 0, camera = null, force = false } = {}) {
-    if (camera && plane.parent) {
-      plane.getWorldPosition(tmpV); plane.parent.getWorldQuaternion(tmpQ);
-      yawQ.setFromAxisAngle(UP, Math.atan2(camera.position.x - tmpV.x, camera.position.z - tmpV.z));
-      plane.quaternion.copy(tmpQ.invert().multiply(yawQ));
-    }
-    const now = performance.now();
-    if (!force && now - last < 33) return;
-    last = now;
-    g2.clearRect(0, 0, CW, CH);
-    const P = act && famKey && POSE_ACTS.includes(act) ? actPose(famKey, act) : null;
-    if (P) { // 리액션 포즈 그림: 발끝을 바닥(BASE)에 맞추고 키를 PX 에 맞춰 그려요
-      const m = actMotion(act, actT), s = (PX * 0.97) / (P.bot - P.top);
-      g2.save(); g2.translate(CW / 2, BASE - m.lift); g2.rotate(m.rot); g2.scale(s * m.sx * (m.flip ? -1 : 1), s * m.sy);
-      g2.drawImage(P.img, -P.cx, -P.bot); g2.restore();
-      tex.needsUpdate = true; return;
-    }
-    drawGrorong(g2, CW / 2, BASE, PX, { look: lk, t, walk, side, back, flip, hop, arms, shadow: false });
-    tex.needsUpdate = true;
+  const b = BUDDIES[toFamily(look)], key = b.key.slice(2);
+  const g = new THREE.Group(), inner = new THREE.Group(), shadow = contactShadow();
+  g.add(shadow, inner);
+  const bones = Array.from({ length: 6 }, () => new THREE.Bone()), S = GRORONG_H;
+  let skeleton = null;
+  loadModel(key).then(({ geo, material, meta: m }) => {
+    const put = (k, x, y, parent) => { bones[k].position.set(x, y, 0); parent.add(bones[k]); };
+    const mesh = new THREE.SkinnedMesh(geo, material);
+    mesh.add(bones[BODY]);
+    put(HEAD, 0, m.neck, bones[BODY]); put(ARM_L, -m.hw + 0.01, m.armY, bones[BODY]); put(ARM_R, m.hw - 0.01, m.armY, bones[BODY]);
+    put(LEG_L, -m.hw / 2, m.crotch + 0.03, bones[BODY]); put(LEG_R, m.hw / 2, m.crotch + 0.03, bones[BODY]);
+    for (const x of bones) x.rotation.set(0, 0, 0); // 받는 동안 움직이던 뼈를 바로 세우고 묶어요
+    mesh.updateMatrixWorld(true); skeleton = new THREE.Skeleton(bones); mesh.bind(skeleton);
+    mesh.scale.setScalar(S); mesh.castShadow = true; mesh.frustumCulled = false; // 팔을 들거나 뛰면 처음 잰 크기를 벗어나요
+    const U = { headTop: m.headTop * S, neck: m.neck * S }, un = (o) => { o.scale.setScalar(1 / S); return o; };
+    if (hat) { const hh = un(new THREE.Group()), hb = un(new THREE.Group()); bones[HEAD].add(hh); bones[BODY].add(hb); addHat(hh, hb, hat, U); for (const o of [hh, hb]) o.traverse((x) => { if (x.isMesh) x.castShadow = true; }); }
+    inner.add(mesh);
+  }).catch(() => { // 모델을 못 받으면 원래 그림을 한 장 세워요
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.TextureLoader().load(`/recap/img/grorong/family/${key}-cut.png`, (t) => { t.colorSpace = THREE.SRGBColorSpace; }) }));
+    s.scale.setScalar(GRORONG_H * 1.08); s.position.y = GRORONG_H / 2; inner.add(s);
+    if (hat) { const hh = at(new THREE.Group(), 0, 0.8, 0); inner.add(hh); addHat(hh, inner, hat, { headTop: 1.5, neck: 0.8 }); } // 모자 · 목도리는 그림에도 씌워요
+  });
+  let face = null, turn = 0; const cur = { ...REST };
+  function pose({ dt = 0, lim = 0.5, camera = null, ...o } = {}) {
+    const P = poseFor(o), k = o.reduce ? 1 : Math.min(1, dt * 16);
+    for (const n in cur) cur[n] += (P[n] - cur[n]) * k;
+    // 보는 쪽: 걸을 때는 가는 쪽, 서 있을 때는 얼굴이 보이게
+    const ry = g.rotation.y, cam = camera ? Math.atan2(camera.position.x - g.position.x - (g.parent ? g.parent.position.x : 0), camera.position.z - g.position.z - (g.parent ? g.parent.position.z : 0)) : ry;
+    const want = o.walk > 0.5 ? ry : faceTo(ry, cam, lim);
+    face = face === null || o.reduce ? want : face + wrap(want - face) * Math.min(1, dt * 9);
+    inner.rotation.set(cur.pitch, face - ry + cur.yaw, cur.roll, "YXZ"); inner.position.y = cur.y; inner.scale.set(cur.sx / Math.sqrt(cur.sy), cur.sy, cur.sx / Math.sqrt(cur.sy));
+    shadow.scale.setScalar(Math.max(0.5, 1 - cur.y * 0.8)); shadow.visible = o.act !== "sit";
+    const headTo = o.walk > 0.5 ? 0 : Math.max(-0.75, Math.min(0.75, wrap(cam - face) * 0.6)); // 서 있을 때는 고개도 이쪽으로 조금 돌려요
+    turn += (headTo - turn) * Math.min(1, o.reduce ? 1 : dt * 6);
+    bones[HEAD].rotation.set(cur.headX, turn, cur.headZ, "YXZ");
+    bones[ARM_L].rotation.set(cur.swL, cur.inL, -cur.upL, "XYZ"); bones[ARM_R].rotation.set(cur.swR, -cur.inR, cur.upR, "XYZ");
+    bones[LEG_L].rotation.x = cur.legL; bones[LEG_R].rotation.x = cur.legR;
   }
-  update({ force: true });
-  if (famKey) for (const k of POSE_ACTS) actPose(famKey, k); // 포즈 그림은 미리 받아 둬요(누르는 순간 바로 바뀌게)
-  // 옛 도형 캐릭터 자리(팔다리)는 빈 자리로 남겨요. 움직임은 그림 안에서 해요
-  const spot = () => new THREE.Object3D();
-  const legL = spot(), legR = spot(), armL = spot(), armR = spot();
-  inner.add(legL, legR, armL, armR);
-  g.userData = { inner, head, legL, legR, armL, armR, emote: null, sprite: { update, plane } };
+  g.userData = { inner, pose, dispose() { if (skeleton) skeleton.dispose(); } };
   return g;
 }
