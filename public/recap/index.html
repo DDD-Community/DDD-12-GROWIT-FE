@@ -10,6 +10,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- 아이폰 홈 화면에서 연 앱인지 표시해요(base.css 가 화면 높이를 맞춰요). manifest 가 없어서 CSS 의 display-mode: standalone 으로는 알 수 없어요 -->
+  <script>if (navigator.standalone) document.documentElement.classList.add("home-app");</script>
   <meta name="apple-mobile-web-app-title" content="그로잇 회고 방">
   <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
