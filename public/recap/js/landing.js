@@ -10,6 +10,10 @@
 import { h, track } from "./dom.js";
 import { snowfall } from "./globe.js";
 
+function publicGuideLink() {
+  return h("a", { class: "landing-guide", href: new URL("../about.html", import.meta.url).pathname }, "그로잇 리캡 소개");
+}
+
 const SCENE_SRC = "/recap/img/grorong/desk.png"; // 배경을 지운 그림(투명)
 // 확대가 끝나면 그로롱이 깜짝 놀랐다가(!) 곧 고민하는(?) 얼굴로 바뀌어요. 같은 그림에서 눈과 입만 다시 그린 두 장이에요.
 const FACE_SRC = { surprised: "/recap/img/grorong/desk-surprised.png", thinking: "/recap/img/grorong/desk-thinking.png" };
@@ -537,7 +541,8 @@ function candleLanding({ onStart, ab }) {
     h("div", { class: "cd-bottom" },
       h("section", { class: "cd-copy" },
         h("h1", { class: "cd-title" }, "우리 26년에 뭐했지?", h("span", {}, "친구들과 올해를 엔딩 크레딧으로 공유해요"))),
-      h("button", { type: "button", class: "cd-start white", onclick: onStart }, "시작하기")));
+      h("button", { type: "button", class: "cd-start white", onclick: onStart }, "시작하기"),
+      publicGuideLink()));
   // 새해가 되면 폭죽 한 번
   function burst() {
     if (reduce) return;
@@ -748,7 +753,8 @@ function bedLanding({ onStart, ab }) {
         h("h1", { class: "hb-title" },
           h("span", { class: "lb-rv", style: { "--d": "160ms" } }, "우리 26년에 뭐했지?"),
           h("span", { class: "hb-sub lb-rv", style: { "--d": "320ms" } }, "친구들과 올해를 엔딩 크레딧으로 공유해요"))),
-      h("button", { type: "button", class: "hb-start lb-rv", style: { "--d": "480ms" }, onclick: onStart }, "시작하기")));
+      h("button", { type: "button", class: "hb-start lb-rv", style: { "--d": "480ms" }, onclick: onStart }, "시작하기"),
+      publicGuideLink()));
   // 늘린 그림 끝(시안 y 794)이 아래 하늘색이 꽉 차는 곳(바닥 위 134)까지만 닿으면 돼요 → 화면이 그보다 길거나 390보다 넓을 때만 키워요
   const fit = () => { if (!main.isConnected) return removeEventListener("resize", fit); stage.style.setProperty("--k", Math.max(1, main.clientWidth / 390, (main.clientHeight - 134) / 794).toFixed(4)); };
   addEventListener("resize", fit); requestAnimationFrame(fit);
@@ -855,7 +861,8 @@ function officeLanding({ onStart }) {
         h("h1", { class: "hb-title" },
           h("span", { class: "lb-rv", style: { "--d": "160ms" } }, "우리 26년에 뭐했지?"),
           h("span", { class: "hb-sub lb-rv", style: { "--d": "320ms" } }, "친구들과 올해를 엔딩 크레딧으로 공유해요"))),
-      h("button", { type: "button", class: "hb-start lb-rv", style: { "--d": "480ms" }, onclick: onStart }, "시작하기")));
+      h("button", { type: "button", class: "hb-start lb-rv", style: { "--d": "480ms" }, onclick: onStart }, "시작하기"),
+      publicGuideLink()));
   // 화면이 390×844 보다 넓거나 길면 장면을 그만큼 키워요
   const fit = () => { if (!main.isConnected) return removeEventListener("resize", fit); stage.style.setProperty("--k", Math.max(1, main.clientWidth / 390, main.clientHeight / 844).toFixed(4)); };
   addEventListener("resize", fit); requestAnimationFrame(fit);

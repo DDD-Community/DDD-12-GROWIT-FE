@@ -40,7 +40,6 @@ jobs:
         env:
           RECAP_API_ORIGIN: ${{ github.ref_name == 'main' && vars.PROD_RECAP_API_ORIGIN || (github.ref_name == 'develop' && vars.DEV_RECAP_API_ORIGIN) || '' }}
           RECAP_ADSENSE_CLIENT: ${{ github.ref_name == 'main' && vars.PROD_RECAP_ADSENSE_CLIENT || '' }}
-          RECAP_ADSENSE_WAIT_SLOT: ${{ github.ref_name == 'main' && vars.PROD_RECAP_ADSENSE_WAIT_SLOT || '' }}
           NEXT_PUBLIC_RECAP_ENTRY_ENABLED: ${{ env.DEPLOY_RECAP_ENTRY_ENABLED }}
           NEXT_PUBLIC_API_URL: ${{ env.DEPLOY_API_URL }}
           NEXT_PUBLIC_REDIRECT_URL: ${{ env.DEPLOY_REDIRECT_URL }}

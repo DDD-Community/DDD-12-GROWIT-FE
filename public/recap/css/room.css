@@ -2088,9 +2088,6 @@ main.create-flow { background: #171717; }
 .rl-privacy { font-size: 12px; text-align: center; }
 .rl-code { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
 .rl-wait { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px; text-align: center; }
-.rl-wait-ad { margin-top: 32px; }
-.rl-wait-ad .adsbygoogle { display: block; width: 100%; min-height: 50px; }
-.rl-wait-ad:has(.adsbygoogle[data-ad-status="unfilled"]) { display: none; }
 .rl-stage { margin: 0; font-weight: 600; }
 .rl-stage-row { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
 .rl-pct { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--text-secondary, #71717b); }
@@ -3240,3 +3237,9 @@ body:has(.landing.bd) { background: #a8cee9; }
 /* 문답 마친 화면: 답마다 고치기 · 고치는 곳 안내(데모데이 피드백 #65) */
 .qna-sum-edit { border: 0; background: none; padding: 2px 0 0; color: #4a7d0c; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .qna-edit-hint { margin: 8px 0 0; text-align: center; font-size: 12.5px; color: rgba(40, 44, 80, .62); }
+
+/* 오프닝의 시작 버튼 아래에 공개 서비스 안내를 연결해요. */
+.landing-guide { position: absolute; top: 100%; display: grid; place-items: center; min-height: 28px; padding: 0 8px; color: #26364b; font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
+.landing-guide:focus-visible { outline: 2px solid currentColor; outline-offset: -1px; border-radius: 6px; }
+.landing.candle .landing-guide { color: #fff; }
+.landing.pre .landing-guide { visibility: hidden; }

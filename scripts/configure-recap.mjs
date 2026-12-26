@@ -15,19 +15,9 @@ await writeFile(
 );
 
 const client = process.env.RECAP_ADSENSE_CLIENT?.trim() || '';
-const slot = process.env.RECAP_ADSENSE_WAIT_SLOT?.trim() || '';
 if (client && !/^ca-pub-\d{16}$/.test(client)) {
   throw new Error('RECAP_ADSENSE_CLIENT must be an AdSense publisher ID.');
 }
-if (slot && (!client || !/^\d+$/.test(slot))) {
-  throw new Error('RECAP_ADSENSE_WAIT_SLOT requires a numeric ad unit ID and RECAP_ADSENSE_CLIENT.');
-}
-const reelsAd = client && slot ? { client, slot } : null;
-await writeFile(
-  new URL('../out/recap/js/reels-ad-config.js', import.meta.url),
-  `export const reelsAd = ${JSON.stringify(reelsAd)};\n`,
-);
-
 if (client) {
   const adsTxt = new URL('../out/ads.txt', import.meta.url);
   const seller = `google.com, ${client.slice(3)}, DIRECT, f08c47fec0942fa0`;
@@ -51,7 +41,14 @@ if (process.env.NEXT_PUBLIC_RECAP_ENTRY_ENABLED === 'true') {
   <meta http-equiv="refresh" content="0;url=${recapEntry}">
   <title>Growit Recap</title>
 </head>
-<body><a href="${recapEntry}">Growit Recap 열기</a></body>
+<body>
+  <a href="${recapEntry}">Growit Recap 열기</a>
+  <nav aria-label="서비스 안내">
+    <a href="/recap/about.html">그로잇 리캡 소개</a>
+    <a href="/recap/guide.html">사용 방법</a>
+    <a href="/recap/example.html">리캡 예시</a>
+  </nav>
+</body>
 </html>
 `;
   await writeFile(new URL('../out/index.html', import.meta.url), entryPage);
