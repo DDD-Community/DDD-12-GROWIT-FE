@@ -74,7 +74,7 @@ function nav(right, back, title) {
   return h("header", { class: "nav" },
     back ? h("button", { class: "icon-btn", "aria-label": typeof back === "string" ? "방 목록으로" : "홈으로", onclick: () => go(typeof back === "string" ? back : "/") }, icon.back(22)) : null, // back 에 주소를 주면 그쪽으로(방 화면 → 회고 방 목록)
     title ? h("h1", { class: "nav-title nav-page" }, title) // 탭 화면(My · 회고 방)은 로고 대신 화면 제목
-    : back ? null : h("a", { class: "logo", href: recapUrl(), onclick: (e) => { e.preventDefault(); go("/"); } }, h("span", { class: "logo-mark", "aria-hidden": "true" }), "그로잇 회고 방"), // 뒤로 버튼이 있는 화면(방 화면)은 로고를 빼요
+    : back ? null : h("a", { class: "logo", href: recapUrl(), onclick: (e) => { e.preventDefault(); go("/"); } }, h("span", { class: "logo-mark", "aria-hidden": "true" }), "그로잇 리캡"), // 뒤로 버튼이 있는 화면(방 화면)은 로고를 빼요
     right || null);
 }
 function setCta(...kids) { $cta.replaceChildren(...kids.filter(Boolean)); $cta.hidden = !kids.filter(Boolean).length; }
@@ -102,7 +102,7 @@ function safetyCard() {
 /* ---------- 시작 화면: 처음 온 사람에게 한 번 보여 주는 소개 ---------- */
 function start() {
   stopPoll(); view = null;
-  document.title = "그로잇 회고 방 · 친한 친구들과 올해를 엔딩 크레딧으로";
+  document.title = "그로잇 리캡 · 친구들과 올해를 돌아보는 연말 결산";
   // 시작 화면(랜딩)은 그로롱(3D)으로 정했어요. 홈과 회고 방에서는 픽셀 그로롱이 나와요.
   // 시작 화면은 그로롱의 집(집 → 창 안 그로롱)이 기본이에요. 촛불은 ?v=a, 사무실은 ?v=c 로 봐요. 시안 고르는 버튼은 없어요(onVariant 없음)
   // 시작하기 연출은 A안(그로롱의 집 → 창 안 침대 속 그로롱)으로 확정했어요(12/19 다원님). 비교 토글(A·B)은 뺐어요
@@ -1299,7 +1299,7 @@ async function joinScreen(id) {
   catch (e) { if (roomIdFromPath() === id) errorScreen(e.message); return; }
   if (roomIdFromPath() !== id) return;
   if (!p) return errorScreen("방을 찾지 못했어요.");
-  document.title = `${p.name} · 그로잇 회고 방`;
+  document.title = `${p.name} · 그로잇 리캡`;
   let nickVal = myNick();
   const err = h("p", { class: "form-error", role: "alert", hidden: true });
   const btn = h("button", { class: "btn lg primary block", type: "submit", disabled: p.full ? true : null }, p.full ? "방이 다 찼어요" : "이 별명으로 들어가기");
@@ -1484,7 +1484,7 @@ function statusSheet() {
 
 function drawRoom() {
   const v = view;
-  document.title = `${v.room.name} · 그로잇 회고 방`;
+  document.title = `${v.room.name} · 그로잇 리캡`;
   const now = Date.parse(v.now);
   const ids = v.members.map((m) => m.id);
   const idx = (id) => ids.indexOf(id);
@@ -2323,7 +2323,7 @@ async function openCredits(memberId) {
       track("share_click");
       const url = inviteUrl(id);
       const text = memberId === view.me.id ? `${view.room.name}에서 내 2026 엔딩 크레딧을 봤어. 너도 같이 돌아보자!` : `${view.room.name}에서 ${script.name}의 2026 엔딩 크레딧을 봤어.`;
-      if (navigator.share) { try { await navigator.share({ title: "그로잇 회고 방", text, url }); } catch { /* 닫음 */ } }
+      if (navigator.share) { try { await navigator.share({ title: "그로잇 리캡", text, url }); } catch { /* 닫음 */ } }
       else if (await copy(`${text} ${url}`)) toast("방 링크를 복사했어요");
     },
   });
