@@ -13,7 +13,7 @@ import { h, icon, toast, sheet, track } from "./dom.js";
 import { api } from "./api.js";
 import { textSprite, box, ball, cyl, cone, at, group, mat, MEMBER_COLORS } from "./party.js";
 import { ROOM_ACTS, ITEM_ACT, ACT_INFO, roomActs, actLine, luckyHex } from "./town-acts.js";
-import { makeGrorong3d } from "./grorong3d.js"; // 사람 · 집주인은 실제 그로롱 그림으로 세워요
+import { makeGrorong3d } from "./grorong3d.js"; // 사람 · 집주인: 실제 그로롱 그림으로 만든 입체 캐릭터
 import { fetchRecap } from "./room-recap.js"; // 친구 집 주크박스: 그 친구 Recap 영상에 깐 곡 전체를 이 방을 거쳐 받아요
 import { bgmHold } from "./bgm.js";
 import * as C from "./town-clay.js"; // 점토 · 펠트 느낌 둥근 소품(집 · 광장 · 소품)
@@ -578,7 +578,7 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
     const a = { id: m.id, g, look: m.look, hat: m.hat, name: m.name, tx: x, tz: z, try: 0, actAt: 0, act: "", actT: 9, walking: false, emote: null, space: "" };
     avatars.set(m.id, a); return a;
   }
-  function removeAvatar(id) { const a = avatars.get(id); if (a) { scene.remove(a.g); avatars.delete(id); } }
+  function removeAvatar(id) { const a = avatars.get(id); if (a) { scene.remove(a.g); a.g.userData.dispose(); avatars.delete(id); } }
   // 처음엔 내 집 앞(없으면 광장 앞)에서 시작해요
   const myHouse = town.placed.find((p) => p.hs.id === me.id);
   const start = myHouse ? myHouse.front : { x: 0, z: 6 };
@@ -634,7 +634,7 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
     if (ROOM_ACTS.includes(act)) return roomPlay(a, act);
     if (target && target !== a) { if (reduce) { setTimeout(() => landed({ from: a, to: target, act }), 300); } else launch(a, target, act); }
     clearHeld(a);
-    a.act = act; a.actT = 0;
+    a.act = act; a.actT = 0; a.toward = !!target && target !== a;
     if (a.emote) a.g.remove(a.emote);
     a.emote = reactEmote(act); a.g.add(a.emote);
     if (lite || reduce) return;
@@ -792,7 +792,7 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
     mine.actAt = Date.now(); play(mine, act); track("town_room_act"); sync(true);
     if (act === "music" && inside && jukebox && jukebox.id === inside.p.hs.id) playSong(inside.p.hs);
   }
-  function clearHeld(a) { if (a.held) { a.g.remove(a.held); a.held = null; } }
+  function clearHeld(a) { if (a.held) { a.held.removeFromParent(); a.held = null; } }
   function bubbleOn(g, text, y = 2.85) { const b = textSprite(text, { size: 46, bg: "rgba(255,255,255,.96)", color: "#09090b", scale: 1.0 }); b.position.y = y; g.add(b); return b; }
   function floatBits(x, y, z, n, make, sp = 0.6, life = 2.6) {
     if (lite || reduce) return;
@@ -810,9 +810,9 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
     const makerOf = (kind) => { const it = inside.p.items.find(([k]) => k === kind); return it ? it[1] : null; };
     switch (act) {
       case "music": { r.fx.music = 4.5; const v = objPos("music"); if (v) floatBits(v.x, 1.3, v.z, 9, (k) => textSprite(k % 2 ? "♪" : "♫", { size: 40, bg: "rgba(255,255,255,0)", color: "#" + new THREE.Color(MEMBER_COLORS[k % MEMBER_COLORS.length]).getHexString(), scale: 0.6 }), 0.5, 3); break; }
-      case "trophy": { const mk = makerOf("praise"); if (mk) { a.held = mk(); a.held.scale.setScalar(0.45); a.held.position.set(0, 1.95, 0.1); a.g.add(a.held); } floatBits(gp.x, 2.4, gp.z, 26, (k) => box(0.08, 0.08, 0.02, MEMBER_COLORS[k % MEMBER_COLORS.length]), 1.6, 1.8); break; }
+      case "trophy": { const mk = makerOf("praise"); if (mk) { a.held = mk(); a.held.scale.setScalar(0.45); a.held.position.set(0, 1.95, 0.1); a.g.userData.inner.add(a.held); } floatBits(gp.x, 2.4, gp.z, 26, (k) => box(0.08, 0.08, 0.02, MEMBER_COLORS[k % MEMBER_COLORS.length]), 1.6, 1.8); break; }
       case "suitcase": { const v = objPos("exp"); if (v) floatBits(v.x, 1.0, v.z, 1, () => textSprite(`${cut(hs.exp.category, 8)} 엽서`, { size: 40, bg: "rgba(255,250,235,.96)", color: "#7a4b2a", scale: 0.8 }), 0.05, 3.2); break; }
-      case "flag": { const mk = makerOf("goal"); if (mk) { a.held = mk(); a.held.scale.setScalar(0.55); a.held.position.set(0.42, 0.3, 0.12); a.g.add(a.held); } break; }
+      case "flag": { const mk = makerOf("goal"); if (mk) { a.held = mk(); a.held.scale.setScalar(0.55); a.held.position.set(0.64, 0.3, 0.22); a.g.userData.inner.add(a.held); } break; }
       case "fortune": { r.fx.glow = 4.5; if (r.crystal) r.crystal.material.color.setHex(luckyHex(hs.fortune && hs.fortune.color)); const v = objPos("fortune"); if (v) floatBits(v.x, 1.0, v.z, 14, () => { const m = ball(0.05, 0xffffff, 6); m.material = new THREE.MeshBasicMaterial({ color: luckyHex(hs.fortune && hs.fortune.color) }); return m; }, 0.5, 2.4); break; }
       case "word": r.fx.word = 2.8; hostSays(r, L.host); for (const o of avatars.values()) if (o !== a && (o === mine || (o.space || "") === space())) { if (o.emote) o.g.remove(o.emote); o.emote = bubbleOn(o.g, L.bubble); o.act = "word"; o.actT = 0; } break; // 방에 있는 모두가 같이 외쳐요
       case "fire": r.fx.fire = 4.5; floatBits(inside.o.x - 3.2, 0.9, inside.o.z + 4.3, 8, () => { const m = ball(0.05, 0xffb347, 6); m.material = new THREE.MeshBasicMaterial({ color: 0xffb347 }); return m; }, 0.2, 1.6); break;
@@ -1093,51 +1093,21 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
     for (const [bx, bz, br] of town.blocks) { const dx = p.x - bx, dz = p.z - bz, d = Math.hypot(dx, dz); if (d < br && d > 0.001) { p.x = bx + (dx / d) * br; p.z = bz + (dz / d) * br; } }
     const L = Math.hypot(p.x, p.z); if (L > HALF) { p.x *= HALF / L; p.z *= HALF / L; }
   }
+  // 행동마다 몸짓을 보여 주는 시간(초). 걷기 시작하면 바로 끝나요(앉기는 일어날 때까지)
+  const POSE_T = { wave: 2.2, cheers: 2.2, dance: 3.2, pop: 2.2, heart: 2.4, music: 3.6, flag: 3.2, trophy: 2.8, word: 2.8, greet: 2.8, fire: 4.5, sit: Infinity };
   function animate(a, dt) {
     const u = a.g.userData;
     a.actT += dt;
     if (a.act === "sit" && a.walking && a === mine) a.act = ""; // 내가 일어나 걸으면 앉기 끝(친구는 서버 값으로)
-    const T = a.actT, R = a.act;
-    const dancing = (R === "dance" && T < 3.2) || (R === "music" && T < 3.6), cheering = R === "cheers" && T < 2.2, waving = (R === "wave" && T < 2.2) || (R === "flag" && T < 3.2);
-    const armsUp = (R === "trophy" || R === "word" || R === "greet") && T < 2.8, warm = R === "fire" && T < 4.5, sitting = R === "sit";
-    // 걷기: 걸음 위상(ph)은 걷는 동안만 흘러가고, 걷기 정도(amt)는 서서히 0↔1 로 바뀌어서 출발 · 멈춤이 뚝 끊기지 않아요.
-    //   몸은 sin² 로 부드럽게 오르내리고 좌우로 살짝 흔들리며 앞으로 조금 숙여요. 앞으로 나가는 발은 살짝 들고, 팔은 발과 엇갈려 흔들어요
-    a.amt = (a.amt || 0) + ((a.walking && !reduce ? 1 : 0) - (a.amt || 0)) * Math.min(1, dt * 10);
-    if (a.walking) a.ph = (a.ph || 0) + dt * 8.5;
-    const ph = a.ph || 0, ws = Math.sin(ph), amt = a.amt;
-    const bob = reduce ? 0 : ws * ws * 0.06 * amt + (1 - amt) * Math.sin(t * 2.4) * 0.015;
-    u.inner.position.y = sitting ? 0.3 : bob + (dancing && !reduce ? Math.abs(Math.sin(a.actT * 7)) * 0.22 : 0);
-    u.inner.rotation.y = dancing && !reduce ? Math.sin(a.actT * 5) * 0.9 : 0;
-    u.inner.rotation.z = sitting ? 0 : ws * 0.06 * amt;
-    u.inner.rotation.x = sitting ? 0 : 0.08 * amt;
-    if (sitting) { for (const l of [u.legL, u.legR]) { l.rotation.x = Math.PI / 2; l.position.y = 0.27; l.position.z = 0.18; } }
-    else {
-      u.legL.rotation.x = u.legR.rotation.x = 0;
-      u.legL.position.z = ws * 0.14 * amt; u.legR.position.z = -u.legL.position.z;
-      u.legL.position.y = 0.15 + Math.max(0, Math.cos(ph)) * 0.05 * amt; u.legR.position.y = 0.15 + Math.max(0, -Math.cos(ph)) * 0.05 * amt;
-    }
-    u.armR.position.y = cheering || waving || armsUp ? 1.0 + (waving && !reduce ? Math.sin(a.actT * 14) * 0.08 : 0) : warm ? 0.7 : 0.56;
-    u.armR.position.x = cheering || waving ? 0.42 + (waving && !reduce ? Math.sin(a.actT * 14) * 0.06 : 0) : warm ? 0.24 : 0.36;
-    u.armL.position.y = dancing ? 0.9 + Math.sin(a.actT * 7) * 0.1 : armsUp ? 1.0 : warm ? 0.7 : 0.56;
-    u.armL.position.x = warm ? -0.24 : -0.36;
-    u.armR.position.z = u.armL.position.z = warm ? 0.32 + (reduce ? 0 : Math.sin(T * 3) * 0.03) : 0;
-    if (!warm && !sitting && !cheering && !waving && !armsUp && !dancing) { u.armL.position.z = -ws * 0.09 * amt; u.armR.position.z = ws * 0.09 * amt; }
-    if (a.held) { if (R === "flag") { a.held.position.y = 0.3 + (u.armR.position.y - 0.56); a.held.rotation.z = reduce ? 0 : Math.sin(T * 10) * 0.35; } if (T > 3.2) clearHeld(a); }
-    if (u.sprite) { // 그로롱 그림: 팔다리 · 몸은 그림 안에서 움직이고, 판은 늘 카메라를 봐요
-      u.inner.rotation.set(0, 0, 0); u.inner.position.y = sitting ? 0.22 : 0;
-      const rel = a.g.rotation.y - Math.atan2(camera.position.x - a.g.position.x, camera.position.z - a.g.position.z), side = Math.sin(rel); // side: 화면에서 오른쪽(+) · 왼쪽(-)으로 보는 정도
-      if (side > 0.25) a.flip = false; else if (side < -0.25) a.flip = true;
-      // 걸을 때: 카메라 쪽을 보면 앞모습, 등을 돌리면 뒷모습, 그 사이는 옆모습. 멈추면 앞을 보고 대표 포즈로 서요. 0.14초 동안 돌아서요
-      const c = Math.cos(rel), moving = !!a.walking && !sitting, ease = (v, goal) => v + Math.max(-dt * 7, Math.min(dt * 7, goal - v));
-      a.sd = ease(a.sd || 0, !moving || Math.abs(c) > 0.6 ? 0 : 1); a.bk = ease(a.bk || 0, moving && c < -0.6 ? 1 : 0);
-      const beat = Math.sin(T * 7), wave = Math.sin(T * 14) * 0.35;
-      const arms = dancing ? { l: 0.3 + (reduce ? 0 : beat * 0.9), r: 0.3 - (reduce ? 0 : beat * 0.9) } : cheering ? { l: -0.9, r: -0.9 } : waving ? { l: 1.25, r: -0.7 + (reduce ? 0 : wave) } : armsUp ? { l: -1.0, r: -1.0 } : warm ? { l: 0.5, r: 0.5 } : null;
-      if (a.hopT !== undefined) a.hopT += dt; const got = !reduce && a.hopT < 0.5 ? Math.sin((a.hopT / 0.5) * Math.PI) * 0.45 : 0; // 리액션을 받으면 폴짝
-      const hop = Math.max(got, reduce ? 0 : dancing ? Math.abs(beat) * 0.5 : cheering ? Math.abs(Math.sin(T * 9)) * 0.6 : 0);
-      const POSE_T = { wave: 2.2, cheers: 2.2, dance: 3.2, pop: 2.3, heart: 2.4 }; // 리액션 포즈 그림을 보여 주는 시간(걷기 시작하면 바로 끝)
-      const pose = POSE_T[R] && T < POSE_T[R] && !moving ? R : "";
-      u.sprite.update({ t: amt > 0.01 ? ph / 7.2 : t, walk: amt, side: arms ? 0 : a.sd, back: a.bk, flip: dancing && !reduce ? beat > 0 : !!a.flip, hop, arms, act: pose, actT: reduce ? -1 : T, camera });
-    }
+    const T = a.actT, R = a.act, act = T < (POSE_T[R] || 0) && (!a.walking || R === "sit") ? R : "";
+    // 걷기: 걸음 위상(ph)은 걷는 동안만 흘러가고, 걷기 정도(amt)는 서서히 0↔1 로 바뀌어서 출발 · 멈춤이 뚝 끊기지 않아요
+    a.amt = (a.amt || 0) + ((a.walking ? 1 : 0) - (a.amt || 0)) * Math.min(1, dt * 10);
+    if (a.walking && !reduce) a.ph = (a.ph || 0) + dt * 8.5;
+    if (a.hopT !== undefined) a.hopT += dt;
+    const hop = !reduce && a.hopT < 0.5 ? Math.sin((a.hopT / 0.5) * Math.PI) * 0.45 : 0; // 리액션을 받으면 폴짝
+    const lim = act === "sit" || act === "fire" || act === "greet" ? Math.PI : act && a.toward ? 1 : 0.5; // 소파 · 벽난로 · 집주인은 그쪽을 그대로 보고, 친구에게 보내는 리액션은 친구 쪽으로 더 돌아서요
+    u.pose({ dt, t, ph: a.ph || 0, walk: a.amt, act, actT: T, hop, lim, camera, reduce });
+    if (a.held) { if (R === "flag") a.held.rotation.z = reduce ? 0 : Math.sin(T * 10) * 0.3; if (T > 3.2) clearHeld(a); }
     if (a.emote && a.emote.userData.react) animReact(a.emote, a.actT, reduce);
     if (a.emote && a.actT > (ROOM_ACTS.includes(R) ? 3.6 : 2.6)) { a.g.remove(a.emote); a.emote = null; }
   }
@@ -1218,9 +1188,7 @@ export async function openTown(roomId, { onWatch, onExit, onLetters } = {}) {
       r.host.visible = !hostHere;
       const fx = r.fx; for (const k in fx) fx[k] = Math.max(0, fx[k] - dt);
       r.fire.scale.setScalar((reduce ? 1 : 1 + Math.sin(t * 9) * 0.12) * (fx.fire > 0 ? 1.7 : 1));
-      if (!reduce) r.host.userData.inner.position.y = Math.sin(t * 2) * 0.03;
-      const hu = r.host.userData; hu.armR.position.y = fx.host > 0 ? 1.0 : 0.56; hu.armL.position.y = fx.host > 0 ? 1.0 : 0.56;
-      if (hu.sprite) { hu.inner.position.y = 0; hu.sprite.update({ t, arms: fx.host > 0 ? { l: -0.9, r: -0.9 } : null, camera }); } // 집주인 그로롱: 반기면 두 팔을 번쩍
+      r.host.userData.pose({ dt, t, act: fx.host > 0 ? "greet" : "", actT: t, camera, reduce }); // 집주인 그로롱: 반기면 두 팔을 번쩍
       if (r.hostSay && fx.say <= 0) { r.host.remove(r.hostSay); r.hostSay = null; }
       if (r.banner) r.banner.position.y = 3.7 + (fx.word > 0 && !reduce ? Math.abs(Math.sin(t * 10)) * 0.18 : 0);
       if (r.crystal) { if (fx.glow > 0) { r.crystal.scale.setScalar(1.3 + (reduce ? 0 : Math.sin(t * 8) * 0.12)); r.crystal.material.opacity = 0.95; } else { r.crystal.scale.setScalar(1); r.crystal.material.color.setHex(0xd9b8ff); r.crystal.material.opacity = reduce ? 0.85 : 0.7 + Math.sin(t * 2.4) * 0.2; } }
