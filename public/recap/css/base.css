@@ -7,6 +7,9 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* 아이폰 홈 화면 앱은 화면 높이를 상태 표시줄만큼 짧게 잡아서(WebKit 301108) 100dvh · fixed 화면 아래에 빈 띠가 남아요.
+   문서가 실제 화면만큼 길면 iOS 가 높이를 끝까지 늘려 줘요. 제대로 잡힌 뒤에는 100lvh 에서 멈춰서 스크롤이 생기지 않아요 */
+html.home-app { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
 body { margin: 0; background: var(--bg-default); color: var(--text-primary); font-family: var(--font); font-size: 16px; line-height: 1.6;
   letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 body.lock { overflow: hidden; }
