@@ -126,7 +126,7 @@ function makePainter(script, scenes, reduce, photo, onPhoto) {
     ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.font = `600 30px ${FONT}`; ctx.fillText("T H E   E N D", W / 2, 560);
     ctx.fillStyle = "#ffffff"; ctx.font = `800 56px ${FONT}`; ctx.fillText(`${script.name}의 ${script.year}년`, W / 2, 650);
-    ctx.fillStyle = "#bbf451"; ctx.font = `600 30px ${FONT}`; ctx.fillText("그로잇 회고 방", W / 2, 720);
+    ctx.fillStyle = "#bbf451"; ctx.font = `600 30px ${FONT}`; ctx.fillText("그로잇 리캡", W / 2, 720);
     ctx.globalAlpha = 1;
   }
 

@@ -118,7 +118,7 @@ async function redCanvas({ name = "", host = "", meetAt = null } = {}) {
   const roomName = String(name).trim() || "회고 방";
   const from = String(host || "").trim();
   const buddy = await load("/recap/img/grorong/grorong-default.webp");
-  await fonts([roomName, from, ASK, when, "회고 방에 초대합니다카드 10장에 답하고 모임 날 엔딩 크레딧을 같이 열어요방 : 초대한 사람 : 모임그로잇 회고 방0123456789()"]);
+  await fonts([roomName, from, ASK, when, "회고 방에 초대합니다카드 10장에 답하고 모임 날 엔딩 크레딧을 같이 열어요방 : 초대한 사람 : 모임그로잇 리캡0123456789()"]);
 
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d");
@@ -162,7 +162,7 @@ async function tagCanvas({ name = "", host = "", meetAt = null } = {}) {
   const roomName = String(name).trim() || "회고 방";
   const from = String(host || "").trim();
   const [top, buddy] = await Promise.all([load("/recap/img/letter/tag-top.png"), load("/recap/img/grorong/grorong-default.webp")]);
-  await fonts([roomName, from, ASK, NOTE, when, "에서 온 편지To.친구들From.모임You're invited그로잇 회고 방2026+0123456789"]);
+  await fonts([roomName, from, ASK, NOTE, when, "에서 온 편지To.친구들From.모임You're invited그로잇 리캡2026+0123456789"]);
 
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d");
@@ -202,7 +202,7 @@ async function tagCanvas({ name = "", host = "", meetAt = null } = {}) {
   g.fillText(ASK, 0, y + row * 1.5 + 1);
   y += row * 3;
   g.fillStyle = C.sub; g.globalAlpha = 0.85; g.font = `400 ${Math.round(12 * s)}px ${CODE}`;
-  if (when) g.fillText(`${when} 모임`, 0, y + 15); g.globalAlpha = 1; // 모임 날이 없으면 비워 둬요(오른쪽 「그로잇 회고 방」과 겹치지 않게)
+  if (when) g.fillText(`${when} 모임`, 0, y + 15); g.globalAlpha = 1; // 모임 날이 없으면 비워 둬요(오른쪽 「그로잇 리캡」과 겹치지 않게)
   y += 30;
   // 접힌 자국(아랫단을 펼친 편지처럼)
   const crease = g.createLinearGradient(0, y - 5, 0, y + 7);
@@ -226,7 +226,7 @@ async function tagCanvas({ name = "", host = "", meetAt = null } = {}) {
   g.fillStyle = C.cream; g.font = `400 76px ${SCRIPT}`;
   g.fillText("You're invited", 925, 150);
   g.fillStyle = "rgba(246,239,224,.62)"; g.font = `700 22px ${FONT}`;
-  g.fillText("그로잇 회고 방", 925, 196);
+  g.fillText("그로잇 리캡", 925, 196);
   // 기본 그로롱 한 마리가 손을 흔들어요(279×413 그림)
   if (buddy) {
     const bh = 330, bw = bh * (279 / 413), bx = 925;
