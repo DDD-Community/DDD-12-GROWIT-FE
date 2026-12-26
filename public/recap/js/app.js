@@ -6,7 +6,7 @@ import { loadRoomHistory } from "./room-history.js";
 import { freshReplies } from "./reply-seen.js";
 import { startHold } from "./invite-hold.js";
 import { shrinkPhoto, readExifDate } from "./photo.js";
-import { tutorialView, termsSheet, linkView, hasConsent } from "./onboarding.js";
+import { tutorialView, termsSheet, linkView, hasConsent, needsReconsent } from "./onboarding.js";
 import { qnaView, qnaProgress, qnaDone, QNA, roomDecor, MOOD_SAY, qnaSummarySheet, qnaList, mySaju, myBirthLabel, myVibe } from "./qna.js";
 import { teamVibe, vibeLine, cleanVibe, ELEM_LABEL } from "./team-vibe.js";
 import { familyOfSaju } from "./hatch-pick.js";
@@ -863,7 +863,7 @@ function home() {
     if (st.credits) notes.push({ id, ico: "🎬", text: `${name}의 엔딩 크레딧이 열렸어요` });
     if (v.recapReveal && v.recapReveal.open && !revealSeen(id)) { // 앱에 들어왔을 때 아직 안 본 Recap 공개가 있으면 팝업으로 알려요(방마다 한 번)
       notes.push({ id, ico: "🎬", text: `${name}의 Recap이 공개됐어요` });
-      setTimeout(() => { if (document.querySelector("main.me-home")) showRevealPop(v, () => go(`/r/${id}?recaps=1`)); }, 700);
+      setTimeout(() => afterConsent(() => { if (document.querySelector("main.me-home")) showRevealPop(v, () => go(`/r/${id}?recaps=1`)); }), 700);
     }
     if (st.todo) notes.push({ id, ico: "💌", text: `${name}에 답할 카드가 ${st.todo}장 있어요` });
     if (rqTodo(v)) {
@@ -882,10 +882,10 @@ function home() {
     if (notes.length) { bell.querySelector(".bell-dot").hidden = false; bell.setAttribute("aria-label", `알림 ${notes.length}개`); }
   }).catch(() => { /* 사라진 방은 회고 방 탭에서 알려 줘요 */ }));
   // 방을 다 불러온 뒤, 아직 알리지 않은 편지가 있으면 바텀시트로 한 번 알려요(Recap 공개 팝업처럼 다른 창이 떠 있으면 다음에)
-  if (!egg) Promise.allSettled(loads).then(() => setTimeout(() => { letterArrived(letters, () => openLetters("arrive")); friendReplied(replies); }, 900));
+  if (!egg) Promise.allSettled(loads).then(() => setTimeout(() => afterConsent(() => { letterArrived(letters, () => openLetters("arrive")); friendReplied(replies); }), 900));
   // 알 단계면 홈에 들어올 때 "연말 결산 문답" 팝업이 떠요. 데이터가 이미 있으면 홈을 열 때 알이 깨져요
   if (egg && filledCount()) setTimeout(hatch, 700);
-  else if (egg) setTimeout(eggPopup, 500);
+  else if (egg) setTimeout(() => afterConsent(eggPopup), 500);
 
   const bar = tabBar("me");
   // AI 그로롱 카드(피그마 96:4318): 글 왼쪽 · 그로롱 얼굴 오른쪽, 테두리는 보라→파랑 그라데이션
@@ -2330,7 +2330,17 @@ async function openCredits(memberId) {
 }
 
 /* ---------- 길 찾기 ---------- */
+// 약관 문구가 바뀌면(동의 버전이 다르면) 이미 쓰던 사람도 다시 동의해야 해요. 처음 온 사람은 시작·초대 흐름에서 동의받아요.
+// 다시 동의받아야 하면 홈의 안내 팝업(알 깨우기 · Recap 공개 · 편지)은 동의한 뒤에 띄워요. 먼저 띄우면 동의 창을 가려요. 동의하지 않고 닫았으면 띄우지 않아요
+const afterConsentQueue = [];
+const reconsentDue = () => needsReconsent({ started: lsGet(STARTED), roomCount: Object.keys(myRooms()).length });
+function afterConsent(fn) { if (reconsentDue()) afterConsentQueue.push(fn); else fn(); }
 function route() {
+  afterConsentQueue.length = 0;
+  routeScreen();
+  if (reconsentDue() && !document.querySelector(".terms-sheet")) termsSheet({ onAgree: () => { track("terms_agree"); afterConsentQueue.splice(0).forEach((fn) => fn()); } });
+}
+function routeScreen() {
   document.querySelectorAll(".sheet-back").forEach((x) => x.remove()); document.body.classList.remove("lock"); openSheet = null;
   if (party && !onPartyPath()) { const p = party; party = null; p.close(); }
   if (town && !onTownPath()) { const t = town; town = null; t.close(); bgmScene("base"); }
