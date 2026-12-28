@@ -477,7 +477,7 @@ export function dataSheet(key, { onSaved, inChat } = {}) {
       setTimeout(maybeAskAuto, 450);
     } }, isPhoto ? "저장하기" : cur ? "이걸로 바꾸기" : isMusic ? "캡처로 넣어 두기" : "넣어 두기"),
     (cur || isMusic) ? h("button", { class: "btn ghost block data-drop", type: "button", hidden: !cur, onclick: () => { dropItem(key); s.close(); toast("뺐어요. 새로 불러와 주세요"); if (onSaved) onSaved(null); setTimeout(() => dataSheet(key, { onSaved, inChat }), 260); } }, "이 데이터 빼기") : null,
-    h("p", { class: "muted data-privacy" }, isPhoto ? "사진과 위치는 이 폰에만 있어요. 위치는 폰 안에서 지역 이름으로만 바꿔요. 카드에 답으로 올릴 때만 그 방 사람들이 봐요." : isMusic ? "캡처는 곡 목록을 읽으려고 서버를 거쳐 AI(Anthropic)에 보내요. 캡처는 저장하지 않고, 읽은 곡 목록은 이 폰에만 있어요." : "넣어 둔 데이터는 이 폰에만 있어요. 카드에 답으로 올릴 때만 그 방 사람들이 봐요.")].filter(Boolean)); // append 는 null 을 글자로 넣어요
+    h("p", { class: "muted data-privacy" }, isPhoto ? "사진과 위치는 이 폰에만 있어요. 위치는 폰 안에서 지역 이름으로만 바꿔요. 카드에 답으로 올릴 때만 그 방 사람들이 봐요." : isMusic ? "캡처는 곡 목록을 읽으려고 서버를 거쳐 AI(OpenAI)에 보내요. 캡처는 저장하지 않고, 읽은 곡 목록은 이 폰에만 있어요." : "넣어 둔 데이터는 이 폰에만 있어요. 카드에 답으로 올릴 때만 그 방 사람들이 봐요.")].filter(Boolean)); // append 는 null 을 글자로 넣어요
 }
 
 // 불러온 사진들: 작은 사진 목록 + 언제 · 몇 시쯤 · 어디서 (한 장만 고르지 않고, 고른 사진 전체가 내 데이터예요)
